@@ -1,13 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Forkop } from '../../../types';
 
+type SotaRefreshResult =
+  | { success: true; data: { success: boolean } }
+  | { success: false; error: string };
+
 const mocks = vi.hoisted(() => ({
   getDashboardSections: vi.fn(),
   getClashApiGroupLatency: vi.fn(),
   getClashApiProxyLatency: vi.fn(),
   updateClashApiRuleProviders: vi.fn(),
   updateClashApiProxyProviders: vi.fn(),
-  sotaRefresh: vi.fn(async () => ({ success: true, data: { success: true } })),
+  sotaRefresh: vi.fn(async (): Promise<SotaRefreshResult> => ({
+    success: true,
+    data: { success: true },
+  })),
   showToast: vi.fn(),
 }));
 
