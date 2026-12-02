@@ -339,6 +339,11 @@ function server_chain(outbound, name, by_tag, depth) {
 
 // A location answers a sing-box configuration whose "proxy" outbound is its server, or a group
 // of them.
+function is_reality(outbound) {
+    let tls = object_or_empty(object_or_empty(outbound).tls);
+    return object_or_empty(tls.reality).enabled == true;
+}
+
 function gate_outbounds(configuration, label) {
     let by_tag = {};
     for (let outbound in array_or_empty(object_or_empty(configuration).outbounds))
@@ -352,10 +357,16 @@ function gate_outbounds(configuration, label) {
         ? filter(map(array_or_empty(proxy.outbounds), (tag) => by_tag[tag]), usable)
         : filter([ proxy ], usable);
 
+    // A member keeps its number from the answer, but REALITY servers go last: sing-box fails the REALITY
+    // check against SOTA's VLESS servers, and the first server of a provider is the default choice.
     let result = [];
-    for (let i = 0; i < length(members); i++)
-        for (let outbound in server_chain(members[i], length(members) == 1 ? label : label + " " + (i + 1), by_tag, 0))
-            push(result, outbound);
+    for (let pass = 0; pass < 2; pass++)
+        for (let i = 0; i < length(members); i++) {
+            if (is_reality(members[i]) != (pass == 1))
+                continue;
+            for (let outbound in server_chain(members[i], length(members) == 1 ? label : label + " " + (i + 1), by_tag, 0))
+                push(result, outbound);
+        }
     return result;
 }
 

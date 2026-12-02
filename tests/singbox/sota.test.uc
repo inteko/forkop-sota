@@ -51,6 +51,15 @@ t.test("a group of servers becomes numbered servers and a chain keeps its hops",
     }, "NL");
     t.eq(q.tags(group), [ "NL 1", "NL 2" ]);
 
+    let reality_last = sota.gate_outbounds({
+        outbounds: [
+            { type: "urltest", tag: "proxy", outbounds: [ "a", "b" ] },
+            { type: "vless", tag: "a", server: "a.example.com", tls: { enabled: true, reality: { enabled: true } } },
+            { type: "hysteria2", tag: "b", server: "b.example.com", tls: { enabled: true } }
+        ]
+    }, "FI");
+    t.eq(q.tags(reality_last), [ "FI 2", "FI 1" ], "a REALITY server keeps its number but goes last");
+
     let chain = sota.gate_outbounds({
         outbounds: [
             { type: "vless", tag: "proxy", server: "exit.example.com", detour: "entry" },
