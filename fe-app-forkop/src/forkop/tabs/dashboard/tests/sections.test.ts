@@ -11,10 +11,12 @@ const mocks = vi.hoisted(() => ({
   getClashApiProxyLatency: vi.fn(),
   updateClashApiRuleProviders: vi.fn(),
   updateClashApiProxyProviders: vi.fn(),
-  sotaRefresh: vi.fn(async (): Promise<SotaRefreshResult> => ({
-    success: true,
-    data: { success: true },
-  })),
+  sotaRefresh: vi.fn(
+    async (): Promise<SotaRefreshResult> => ({
+      success: true,
+      data: { success: true },
+    }),
+  ),
   showToast: vi.fn(),
 }));
 

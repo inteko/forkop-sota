@@ -1733,9 +1733,9 @@ var UI_ACTION_RPC_TIMEOUT_MS = 15e3;
 var GET_UI_STATE_RPC_TIMEOUT_MS = 3e3;
 var SYSTEM_INFO_UBUS_TIMEOUT_MS = 5e3;
 var LOG_TEXT_UBUS_TIMEOUT_MS = 5e3;
-var SOTA_REFRESH_RPC_TIMEOUT_MS = 3 * 60 * 1e3;
 var CLASH_API_TRANSPORT_TIMEOUT_MS = 65e3;
 var DIAGNOSTIC_CHECK_RPC_TIMEOUT_MS = 3 * 60 * 1e3;
+var SOTA_REFRESH_RPC_TIMEOUT_MS = 3 * 60 * 1e3;
 var checkLogsRequest = null;
 var servedLog = null;
 async function readLogs() {
@@ -1831,6 +1831,7 @@ var ForkopShellMethods = {
     "/usr/bin/forkop",
     { timeout: 1e4 }
   ),
+  // Through the CLI: init script commands wait on procd's per-service lock.
   // Rewrites the provider files of SOTA subscriptions; the core rereads a changed file itself.
   sotaRefresh: async () => callBaseMethod(
     Forkop.AvailableMethods.SOTA_REFRESH,
@@ -1838,7 +1839,6 @@ var ForkopShellMethods = {
     "/usr/bin/forkop",
     { timeout: SOTA_REFRESH_RPC_TIMEOUT_MS }
   ),
-  // Through the CLI: init script commands wait on procd's per-service lock.
   enable: async () => callBaseMethod(Forkop.AvailableMethods.ENABLE),
   disable: async () => callBaseMethod(Forkop.AvailableMethods.DISABLE),
   checkLogs,
