@@ -37,6 +37,18 @@ const RETRY_SECONDS = 300;
 // A location's credentials are fetched again this long before they expire.
 const EXPIRY_MARGIN_SECONDS = 600;
 const WORKER_CHECK_SECONDS = 60;
+// SOTA's own helper (package sota-actualizer, Cat Connect Oy) knows where the API moved when its
+// address is blocked; its answer is {"api_url":"https://<host>",...} on stdout. It runs after a
+// request found no API at all, at most once per ACTUALIZE_MIN_SECONDS, and every
+// ACTUALIZE_PERIOD_SECONDS from the worker, as the SOTA router client runs it. A key with its own
+// ?api= is pinned to it and never moved.
+const ACTUALIZER_BIN = "/usr/bin/sota-actualizer";
+const ACTUALIZER_CACHE = "/etc/forkop/sota-actualizer.cache";
+const AUTO_API_URL_FILE = "/etc/forkop/sota-api-url";
+const ACTUALIZE_STAMP = STATE_DIR + "/actualize.last";
+const ACTUALIZE_PERIOD_STAMP = STATE_DIR + "/actualize.periodic";
+const ACTUALIZE_MIN_SECONDS = 300;
+const ACTUALIZE_PERIOD_SECONDS = 6 * 3600;
 // What a location's configuration carries besides its server.
 const SKIPPED_TYPES = { direct: true, block: true, dns: true, selector: true, urltest: true, fallback: true };
 const GROUP_TYPES = { selector: true, urltest: true, fallback: true };
@@ -59,7 +71,8 @@ function valid_api_url(value) {
         match(value, /[ \t\r\n"'\\]/) == null;
 }
 
-// { key, api_url }, or null for a value that is no SOTA source.
+// { key, api_url, pinned }, or null for a value that is no SOTA source. api_url is the key's own
+// ?api=, which pins it, or the default the actualizer may move.
 function parse_source(value) {
     value = trim(as_string(value));
     if (!is_source(value))
@@ -80,6 +93,7 @@ function parse_source(value) {
         return null;
 
     let api_url = DEFAULT_API_URL;
+    let pinned = false;
     for (let pair in split(query, "&")) {
         let separator = index(pair, "=");
         if (separator < 0 || substr(pair, 0, separator) != "api")
@@ -87,8 +101,9 @@ function parse_source(value) {
         api_url = rtrim(trim(core_url.percent_decode(substr(pair, separator + 1))), "/");
         if (!valid_api_url(api_url))
             return null;
+        pinned = true;
     }
-    return { key, api_url };
+    return { key, api_url, pinned };
 }
 
 function valid_source(value) {
@@ -167,8 +182,9 @@ function http_get(url, headers) {
             push(argv, "-H", header);
         push(argv, url);
         let result = exec.capture(argv);
+        // No answer at all: the address may be blocked.
         if (result.status != 0)
-            return { ok: false, error: "the request failed (curl exit code " + result.status + ")" };
+            return { ok: false, transport: true, error: "the request failed (curl exit code " + result.status + ")" };
         let text = result.stdout;
         let newline = rindex(text, "\n");
         let status = trim(newline >= 0 ? substr(text, newline + 1) : text);
@@ -185,7 +201,7 @@ function http_get(url, headers) {
     let result = exec.capture(argv);
     // An older uclient-fetch has no --header and stops at its usage; curl has always had -H.
     if (result.status != 0)
-        return { ok: false, error: "the request failed (uclient-fetch exit code " + result.status +
+        return { ok: false, transport: result.status != 8, error: "the request failed (uclient-fetch exit code " + result.status +
             (result.status == 8 ? ": the API answered with an error" : "") +
             (result.status == 1 ? "; if this uclient-fetch cannot send headers, install curl" : "") + ")" };
     return { ok: true, body: result.stdout };
@@ -206,6 +222,76 @@ function api_get(api_url, path, headers) {
         data = data.response;
     }
     return { ok: true, data };
+}
+
+// A bare https://<host>, the only answer of the actualizer taken.
+function valid_actualized_url(value) {
+    return match(as_string(value), /^https:\/\/[A-Za-z0-9][A-Za-z0-9.-]*$/) != null;
+}
+
+// The address the actualizer last found, or the default.
+function auto_api_url() {
+    let url = trim(fs.readfile(AUTO_API_URL_FILE) ?? "");
+    return valid_actualized_url(url) ? url : DEFAULT_API_URL;
+}
+
+function actualizer_installed() {
+    return executable(ACTUALIZER_BIN);
+}
+
+function stamp_age(path, now) {
+    let last = int(trim(fs.readfile(path) ?? "0"));
+    return now - (last > 0 ? last : 0);
+}
+
+// Asks the actualizer where the API is now and remembers its answer. Returns the address when it
+// moved, or null.
+function actualize(current) {
+    if (!actualizer_installed())
+        return null;
+    fs.mkdir(STATE_DIR);
+    let result = exec.capture([ ACTUALIZER_BIN, "refresh", "--current-api-url", current, "--cache", ACTUALIZER_CACHE ]);
+    if (result.status != 0) {
+        exec.log("warn", "sota-actualizer failed (exit code " + result.status + "); the SOTA API stays at " + current);
+        return null;
+    }
+    let found = rtrim(trim(as_string(object_or_empty(common.parse_json(result.stdout)).api_url)), "/");
+    if (!valid_actualized_url(found)) {
+        exec.log("warn", "sota-actualizer gave no usable API address; the SOTA API stays at " + current);
+        return null;
+    }
+    if (found == current)
+        return null;
+    if (!common.write_file_atomic(AUTO_API_URL_FILE, found + "\n"))
+        exec.log("warn", "Failed to remember the SOTA API address in " + AUTO_API_URL_FILE);
+    exec.log("info", "The SOTA API moved from " + current + " to " + found);
+    return found;
+}
+
+// After a request found no API: at most once per ACTUALIZE_MIN_SECONDS.
+function actualize_on_failure(current) {
+    let now = common.now_seconds();
+    if (!actualizer_installed() || stamp_age(ACTUALIZE_STAMP, now) < ACTUALIZE_MIN_SECONDS)
+        return null;
+    fs.mkdir(STATE_DIR);
+    common.write_file_atomic(ACTUALIZE_STAMP, now + "\n");
+    return actualize(current);
+}
+
+// From the worker: every ACTUALIZE_PERIOD_SECONDS while some key follows the actualizer.
+function actualize_periodically(items) {
+    let now = common.now_seconds();
+    if (!actualizer_installed() || stamp_age(ACTUALIZE_PERIOD_STAMP, now) < ACTUALIZE_PERIOD_SECONDS)
+        return;
+    let follows = false;
+    for (let subscription in items)
+        if (parse_source(connections.subscription_source(subscription))?.pinned === false)
+            follows = true;
+    if (!follows)
+        return;
+    fs.mkdir(STATE_DIR);
+    common.write_file_atomic(ACTUALIZE_PERIOD_STAMP, now + "\n");
+    actualize(auto_api_url());
 }
 
 function gate_list(data) {
@@ -307,10 +393,18 @@ function fetch(source) {
     if (parsed == null)
         return { ok: false, error: "the SOTA key is not valid" };
     let headers = request_headers(parsed.key);
+    let api_url = parsed.pinned ? parsed.api_url : auto_api_url();
 
-    let listed = api_get(parsed.api_url, "/api/v1/public/connection/list", headers);
+    let listed = api_get(api_url, "/api/v1/public/connection/list", headers);
+    if (!listed.ok && listed.transport && !parsed.pinned) {
+        let moved = actualize_on_failure(api_url);
+        if (moved != null) {
+            api_url = moved;
+            listed = api_get(api_url, "/api/v1/public/connection/list", headers);
+        }
+    }
     if (!listed.ok)
-        return { ok: false, error: "failed to get the locations: " + listed.error };
+        return { ok: false, error: "failed to get the locations from " + api_url + ": " + listed.error };
     let gates = filter(gate_list(listed.data), (gate) => type(gate) == "object" && gate.id != null);
     if (length(gates) == 0)
         return { ok: false, error: "the account has no locations" };
@@ -325,7 +419,7 @@ function fetch(source) {
             label += " (" + as_string(gate.id) + ")";
         names[label] = true;
 
-        let connected = api_get(parsed.api_url, "/api/v1/public/connection/connect?gate_id=" + url_encode(gate.id), headers);
+        let connected = api_get(api_url, "/api/v1/public/connection/connect?gate_id=" + url_encode(gate.id), headers);
         let servers = connected.ok ? gate_outbounds(object_or_empty(connected.data).configuration, label) : [];
         if (length(servers) == 0) {
             push(failed, label + (connected.ok ? ": no server in its configuration" : ": " + connected.error));
@@ -365,9 +459,15 @@ function ensure_file(path) {
     return common.write_file_atomic(path, sprintf("%J\n", { outbounds: [] }));
 }
 
+function file_servers(path) {
+    return length(array_or_empty(common.read_json_file(path)?.outbounds));
+}
+
 // Fetches one subscription and rewrites its file only when its servers changed, so the flash is
 // written once per change and the core reloads them only then. A failure keeps the last servers.
-function refresh(subscription) {
+// The core refuses a provider file without servers and may not look at it again, so the first
+// servers of a running Forkop reload it when wake_core is set.
+function refresh(subscription, wake_core) {
     let source = connections.subscription_source(subscription);
     let path = cache_path(subscription);
     let now = common.now_seconds();
@@ -377,7 +477,7 @@ function refresh(subscription) {
     if (!result.ok) {
         ensure_file(path);
         // A section without servers yet, as after a boot before the WAN is up, tries every check.
-        let servers = length(array_or_empty(common.read_json_file(path)?.outbounds));
+        let servers = file_servers(path);
         write_state(subscription, { source, next: now + (servers > 0 ? RETRY_SECONDS : WORKER_CHECK_SECONDS), error: result.error });
         exec.log("warn", "Failed to update " + label + ": " + result.error);
         return { ok: false, error: result.error };
@@ -385,6 +485,7 @@ function refresh(subscription) {
 
     let text = sprintf("%J\n", { outbounds: result.outbounds });
     let changed = fs.readfile(path) != text;
+    let had_servers = file_servers(path) > 0;
     if (changed && !common.write_file_atomic(path, text)) {
         write_state(subscription, { source, next: now + RETRY_SECONDS, error: "failed to write " + path });
         exec.log("error", "Failed to write the servers of " + label + " to " + path);
@@ -401,6 +502,8 @@ function refresh(subscription) {
         exec.log("warn", label + ": skipped " + join("; ", result.failed));
     if (changed)
         exec.log("info", "Updated " + label + ": " + result.locations + " location(s)");
+    if (changed && !had_servers && wake_core)
+        exec.background([ constants.FORKOP_SERVICE_INIT, "reload", "sota_servers" ]);
     return { ok: true, changed, locations: result.locations, failed: result.failed };
 }
 
@@ -449,7 +552,7 @@ function refresh_all() {
     let updated = 0;
     let errors = [];
     for (let subscription in items) {
-        let result = refresh(subscription);
+        let result = refresh(subscription, true);
         if (result.ok)
             updated++;
         else
@@ -475,12 +578,19 @@ function worker() {
     worker_process.announce(worker_spec());
     while (true) {
         connections.load();
+        let items = subscriptions();
+        try {
+            actualize_periodically(items);
+        }
+        catch (e) {
+            exec.log("warn", "Failed to ask sota-actualizer for the SOTA API address: " + e.message);
+        }
         let now = common.now_seconds();
-        for (let subscription in subscriptions()) {
+        for (let subscription in items) {
             if (!due(subscription, now))
                 continue;
             try {
-                refresh(subscription);
+                refresh(subscription, true);
             }
             catch (e) {
                 exec.log("warn", "Failed to update " + subscription_label(subscription) + ": " + e.message);
@@ -512,6 +622,7 @@ return {
     SCHEME,
     DEFAULT_API_URL,
     CACHE_DIR,
+    AUTO_API_URL_FILE,
     is_source,
     parse_source,
     valid_source,
@@ -520,6 +631,8 @@ return {
     gate_outbounds,
     gate_label,
     iso_seconds,
+    valid_actualized_url,
+    auto_api_url,
     fetch,
     refresh,
     prepare,

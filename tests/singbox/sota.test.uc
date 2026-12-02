@@ -7,12 +7,23 @@ let sota = require("singbox.sota");
 const KEY = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
 t.test("a SOTA source names its key and, optionally, its API address", () => {
-    t.eq(sota.parse_source("sota://" + KEY), { key: KEY, api_url: "https://sota.ac" });
-    t.eq(sota.parse_source("  SOTA://" + KEY + "/  "), { key: KEY, api_url: "https://sota.ac" }, "case and a trailing slash do not matter");
-    t.eq(sota.parse_source("sota://" + KEY + "?api=https%3A%2F%2Fapi.example.com%2F"), { key: KEY, api_url: "https://api.example.com" });
-    t.eq(sota.parse_source("sota://" + KEY + "?api=https://api.example.com#Name"), { key: KEY, api_url: "https://api.example.com" });
-    for (let value in [ "sota://", "sota://short", "sota://two words here", "sota://" + KEY + "?api=ftp://example.com", "https://example.com", "/etc/forkop/x" ])
+    t.eq(sota.parse_source("sota://" + KEY), { key: KEY, api_url: "https://sota.ac", pinned: false });
+    t.eq(sota.parse_source("  SOTA://" + KEY + "/  "), { key: KEY, api_url: "https://sota.ac", pinned: false }, "case and a trailing slash do not matter");
+    t.eq(sota.parse_source("sota://" + KEY + "?api=https%3A%2F%2Fapi.example.com%2F"), { key: KEY, api_url: "https://api.example.com", pinned: true });
+    t.eq(sota.parse_source("sota://" + KEY + "?api=https://api.example.com#Name"), { key: KEY, api_url: "https://api.example.com", pinned: true });
+    let long_key = "";
+    for (let i = 0; i < 256; i++)
+        long_key += "a";
+    t.eq(sota.valid_source("sota://" + long_key), true, "a key of 256 characters");
+    for (let value in [ "sota://", "sota://short", "sota://two words here", "sota://" + long_key + "a", "sota://" + KEY + "?api=ftp://example.com", "https://example.com", "/etc/forkop/x" ])
         t.eq(sota.valid_source(value), false, value);
+});
+
+t.test("only a bare https address from sota-actualizer is taken", () => {
+    for (let value in [ "https://5gswag.com", "https://api.example.org" ])
+        t.eq(sota.valid_actualized_url(value), true, value);
+    for (let value in [ "http://example.com", "https://", "https://.example.com", "https://-example.com", "https://example.com/path", "https://example.com:8443", "https://ex ample.com", null ])
+        t.eq(sota.valid_actualized_url(value), false, "" + value);
 });
 
 t.test("each location's proxy outbound becomes one server named after the location", () => {
