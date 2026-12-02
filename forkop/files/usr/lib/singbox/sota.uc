@@ -45,8 +45,11 @@ function is_source(value) {
     return lc(substr(trim(as_string(value)), 0, length(SCHEME))) == SCHEME;
 }
 
+// The length is checked apart: musl, which OpenWrt runs on, refuses a bound above 255 in a
+// regular expression ("Invalid contents of {}").
 function valid_key(key) {
-    return match(as_string(key), /^[A-Za-z0-9._~+=-]{8,256}$/) != null;
+    key = as_string(key);
+    return length(key) >= 8 && length(key) <= 256 && match(key, /^[A-Za-z0-9._~+=-]+$/) != null;
 }
 
 function valid_api_url(value) {
