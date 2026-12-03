@@ -14,13 +14,13 @@
 sh <(wget -O - https://raw.githubusercontent.com/inteko/forkop-sota/main/install.sh)
 ```
 
-Команда устанавливает или обновляет [Forkop](https://github.com/inteko/forkop-sota) и [sing-box-forkop](https://github.com/ushan0v/sing-box-forkop). Если новая версия меняет формат настроек, Forkop переведёт их сам, а прежние сохранит в `/etc/config/forkop.<версия>-<дата>`.
+Команда устанавливает или обновляет [Forkop](https://github.com/inteko/forkop-sota) и [sing-box-forkop](https://github.com/inteko/sing-box-forkop). Ядро берётся из форка с параметром `tls.reality.client_version`, без которого не работают серверы VLESS SOTA. Если новая версия меняет формат настроек, Forkop переведёт их сам, а прежние сохранит в `/etc/config/forkop.<версия>-<дата>`.
 
 Если установка не удалась, полный журнал лежит в `/tmp/forkop-install.log`.
 
 ## Сборки ядра
 
-При первой установке установщик спросит, какую сборку ядра [sing-box-forkop](https://github.com/ushan0v/sing-box-forkop) поставить. При обновлении остаётся установленная.
+При первой установке установщик спросит, какую сборку ядра [sing-box-forkop](https://github.com/inteko/sing-box-forkop) поставить. При обновлении остаётся установленная.
 
 | | tiny | base, рекомендуется | full |
 | --- | :---: | :---: | :---: |
@@ -43,7 +43,7 @@ sh <(wget -O - https://raw.githubusercontent.com/inteko/forkop-sota/main/install
 sh <(wget -O - https://raw.githubusercontent.com/inteko/forkop-sota/main/install.sh) --variant
 ```
 
-Ядро можно собрать и самому, только с нужными протоколами. Forkop подстроится под такую сборку и покажет на странице только то, что в ней есть. Как собрать, описано в разделе [Сборки](https://github.com/ushan0v/sing-box-forkop#сборки) README ядра.
+Ядро можно собрать и самому, только с нужными протоколами. Forkop подстроится под такую сборку и покажет на странице только то, что в ней есть. Как собрать, описано в разделе [Сборки](https://github.com/inteko/sing-box-forkop#сборки) README ядра.
 
 ## Удаление
 

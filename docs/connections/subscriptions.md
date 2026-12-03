@@ -46,7 +46,7 @@ opkg install /tmp/sota-actualizer_0.7.20-r1_aarch64.ipk
 
 ### Серверы VLESS
 
-У большинства локаций SOTA два сервера: «1» на VLESS REALITY и «2» на Hysteria2. Серверы VLESS пускают только клиента, который называет себя версией 1.8.1, а sing-box-forkop называет себя другой версией и получает `reality verification failed`. Ядро с параметром `tls.reality.client_version` (тег `with_reality_client_version` в `sing-box version`) получает от Forkop `1.8.1` для каждого сервера SOTA с REALITY. Как собрать такое ядро, описано в `core/README.md`. На обычном ядре серверы VLESS не работают, поэтому в списке они стоят после остальных, и по умолчанию выбирается рабочий сервер.
+У большинства локаций SOTA два сервера: «1» на VLESS REALITY и «2» на Hysteria2. Серверы VLESS пускают только клиента, который называет себя версией 1.8.1, а sing-box-forkop называет себя другой версией и получает `reality verification failed`. Ядро с параметром `tls.reality.client_version` (тег `with_reality_client_version` в `sing-box version`) получает от Forkop `1.8.1` для каждого сервера SOTA с REALITY. Такое ядро ставит [установщик](/guide/install) из [inteko/sing-box-forkop](https://github.com/inteko/sing-box-forkop) начиная с версии 1.14.4-r2. На обычном ядре серверы VLESS не работают, поэтому в списке они стоят после остальных, и по умолчанию выбирается рабочий сервер.
 
 Заголовки, интервал обновления и **Запрашивать через секцию** к ключу SOTA не применяются, а префикс, переименование, JSON и фильтр серверов работают как обычно.
 

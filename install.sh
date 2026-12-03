@@ -27,7 +27,8 @@
 set -u
 
 FORKOP_REPO=inteko/forkop-sota
-CORE_REPO=ushan0v/sing-box-forkop
+# ushan0v/sing-box-forkop with tls.reality.client_version, which SOTA's VLESS servers need (core/)
+CORE_REPO=inteko/sing-box-forkop
 # github.com answers a release link with a header line longer than uclient-fetch reads
 API_URL=https://api.github.com
 MIRROR=${FORKOP_DOWNLOAD_URL:-}

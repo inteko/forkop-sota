@@ -22,7 +22,7 @@
 sh <(wget -O - https://raw.githubusercontent.com/inteko/forkop-sota/main/install.sh)
 ```
 
-Команда устанавливает или обновляет [Forkop](https://github.com/inteko/forkop-sota) и [sing-box-forkop](https://github.com/ushan0v/sing-box-forkop).
+Команда устанавливает или обновляет [Forkop](https://github.com/inteko/forkop-sota) и [sing-box-forkop](https://github.com/inteko/sing-box-forkop).
 
 ## Возможности
 
