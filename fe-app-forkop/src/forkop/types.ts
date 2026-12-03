@@ -125,6 +125,15 @@ export namespace Forkop {
     INSTALLER_STATUS = 'installer_status',
     INSTALLER_LOG = 'installer_log',
     SOTA_REFRESH = 'sota_refresh',
+    SOTA_LOCATIONS = 'sota_locations',
+    SOTA_LOGIN_START = 'sota_login_start',
+    SOTA_LOGIN_POLL = 'sota_login_poll',
+  }
+
+  // A SOTA location and the names of its servers in the subscription's provider.
+  export interface SotaLocation {
+    name: string;
+    servers: string[];
   }
 
   export interface Outbound {

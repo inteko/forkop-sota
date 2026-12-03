@@ -66,6 +66,15 @@ t.test("a group of servers becomes numbered servers and a chain keeps its hops",
     t.eq([ reality_last[0].tls.reality, reality_last[1].tls.reality.client_version ], [ null, "1.8.1" ],
         "only a REALITY server gets the client version SOTA lets in");
 
+    let fingerprinted = sota.set_reality_fingerprint([
+        { tag: "a", tls: { reality: { enabled: true }, utls: { enabled: true, fingerprint: "qq" } } },
+        { tag: "b", tls: { reality: { enabled: true }, utls: { enabled: true, fingerprint: "chrome" } } },
+        { tag: "c", tls: { utls: { enabled: true, fingerprint: "qq" } } },
+        { tag: "d", tls: { reality: { enabled: true } } }
+    ]);
+    t.eq(map(fingerprinted, (outbound) => outbound.tls.utls?.fingerprint), [ "firefox", "chrome", "qq", null ],
+        "only a REALITY fingerprint without an X25519MLKEM768 key share is replaced");
+
     let chain = sota.gate_outbounds({
         outbounds: [
             { type: "vless", tag: "proxy", server: "exit.example.com", detour: "entry" },
@@ -109,6 +118,23 @@ t.test("a SOTA subscription becomes a local provider reading the file Forkop kee
     t.eq([ provider.type, provider.path ], [ "local", sota.CACHE_DIR + "/source_sota.json" ]);
     t.eq([ provider.url, provider.headers, provider.update_interval ], [ null, null, null ], "the key never reaches the core");
     t.eq(provider.include, "(?:(?:Germany))");
+});
+
+t.test("the servers of a file are grouped by location, without the hops they dial through", () => {
+    let grouped = sota.group_locations([
+        { tag: "🇫🇮 Finland 2", type: "hysteria2" },
+        { tag: "🇫🇮 Finland 1", type: "vless", detour: "hop" },
+        { tag: "hop", type: "vless" },
+        { tag: "🇷🇺 Russia", type: "vless" },
+        { tag: "🚀 Best server 1", type: "vless" },
+        { type: "vless" }
+    ]);
+    t.eq(grouped, [
+        { name: "🇫🇮 Finland", servers: [ "🇫🇮 Finland 2", "🇫🇮 Finland 1" ] },
+        { name: "🇷🇺 Russia", servers: [ "🇷🇺 Russia" ] },
+        { name: "🚀 Best server", servers: [ "🚀 Best server 1" ] }
+    ]);
+    t.eq(sota.locations("no_such_item"), { locations: [] }, "a subscription not fetched yet has none");
 });
 
 t.done();

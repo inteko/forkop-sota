@@ -1289,14 +1289,14 @@ function diagnosticsCheckTitle(code) {
 }
 
 // src/forkop/tabs/diagnostic/diagnostic.store.ts
-function createDiagnosticCheck(code, description, state = "skipped") {
+function createDiagnosticCheck(code, description, state2 = "skipped") {
   return {
     code,
     title: diagnosticsCheckTitle(code),
     order: DIAGNOSTICS_CHECKS_ORDER.indexOf(code),
     description,
     items: [],
-    state
+    state: state2
   };
 }
 function diagnosticsCheckCodes(options = {}) {
@@ -1617,8 +1617,8 @@ function getWindowLocation() {
   return typeof window !== "undefined" ? window.location : void 0;
 }
 function canUseDirectClashApi() {
-  const location = getWindowLocation();
-  return typeof location?.hostname === "string" && location.hostname !== "" && location.protocol !== "https:";
+  const location2 = getWindowLocation();
+  return typeof location2?.hostname === "string" && location2.hostname !== "" && location2.protocol !== "https:";
 }
 function getClashWsUrl() {
   const { hostname } = window.location;
@@ -1725,6 +1725,9 @@ var Forkop;
     AvailableMethods2["INSTALLER_STATUS"] = "installer_status";
     AvailableMethods2["INSTALLER_LOG"] = "installer_log";
     AvailableMethods2["SOTA_REFRESH"] = "sota_refresh";
+    AvailableMethods2["SOTA_LOCATIONS"] = "sota_locations";
+    AvailableMethods2["SOTA_LOGIN_START"] = "sota_login_start";
+    AvailableMethods2["SOTA_LOGIN_POLL"] = "sota_login_poll";
   })(AvailableMethods = Forkop2.AvailableMethods || (Forkop2.AvailableMethods = {}));
 })(Forkop || (Forkop = {}));
 
@@ -1796,6 +1799,21 @@ function uiActionFailure(response, parsedResponse, fallback = _("Failed to execu
     error: parsedResponse?.message || response.stderr || fallback
   };
 }
+async function sotaCommand(method, args = []) {
+  const response = await executeShellCommand({
+    command: "/usr/bin/forkop",
+    args: [method, ...args],
+    timeout: SOTA_REFRESH_RPC_TIMEOUT_MS
+  });
+  const parsed = parseJsonObjectOutput(response.stdout);
+  if ((response.code ?? 0) !== 0 || !parsed?.success) {
+    return {
+      success: false,
+      error: parsed?.message || response.stderr || _("Failed to execute")
+    };
+  }
+  return { success: true, data: parsed };
+}
 function diagnosticCheck(method, args = []) {
   return callBaseMethod(method, args, "/usr/bin/forkop", {
     timeout: DIAGNOSTIC_CHECK_RPC_TIMEOUT_MS
@@ -1838,6 +1856,17 @@ var ForkopShellMethods = {
     [],
     "/usr/bin/forkop",
     { timeout: SOTA_REFRESH_RPC_TIMEOUT_MS }
+  ),
+  sotaLocations: async (subscriptionId) => sotaCommand(
+    Forkop.AvailableMethods.SOTA_LOCATIONS,
+    [subscriptionId]
+  ),
+  sotaLoginStart: async () => sotaCommand(
+    Forkop.AvailableMethods.SOTA_LOGIN_START
+  ),
+  sotaLoginPoll: async (sessionId) => sotaCommand(
+    Forkop.AvailableMethods.SOTA_LOGIN_POLL,
+    [sessionId]
   ),
   enable: async () => callBaseMethod(Forkop.AvailableMethods.ENABLE),
   disable: async () => callBaseMethod(Forkop.AvailableMethods.DISABLE),
@@ -3514,14 +3543,14 @@ var INITIAL = {
   lost: false,
   after: null
 };
-function afterRun(state) {
-  if (state.action === "uninstall" && state.exit === 0) {
+function afterRun(state2) {
+  if (state2.action === "uninstall" && state2.exit === 0) {
     return "leave";
   }
-  return state.changed ? "reload" : null;
+  return state2.changed ? "reload" : null;
 }
 function createInstallerRun(options) {
-  let state = { ...INITIAL };
+  let state2 = { ...INITIAL };
   let offset = 0;
   let hot = false;
   let watched = false;
@@ -3529,10 +3558,10 @@ function createInstallerRun(options) {
   let catchingUp = false;
   let failingSince = null;
   let stopAsked = false;
-  const emit = () => options.onChange({ ...state });
-  const shouldPoll = () => state.running || shown2 && !state.loaded;
+  const emit = () => options.onChange({ ...state2 });
+  const shouldPoll = () => state2.running || shown2 && !state2.loaded;
   function follow(id) {
-    if (id !== state.id) {
+    if (id !== state2.id) {
       options.terminal.reset();
       offset = 0;
       watched = false;
@@ -3540,11 +3569,11 @@ function createInstallerRun(options) {
     }
   }
   function settle() {
-    const after = afterRun(state);
+    const after = afterRun(state2);
     if (!watched || !after) {
       return;
     }
-    state.after = after;
+    state2.after = after;
     setTimeout(() => options.onAfterRun(after), AFTER_RUN_MS);
   }
   function apply(snapshot) {
@@ -3558,9 +3587,9 @@ function createInstallerRun(options) {
     } else if (from !== offset) {
       catchingUp = true;
     }
-    const wasRunning = state.running && state.id === snapshot.id;
-    state = {
-      ...state,
+    const wasRunning = state2.running && state2.id === snapshot.id;
+    state2 = {
+      ...state2,
       id: snapshot.id,
       action: snapshot.action ?? null,
       loaded: true,
@@ -3584,8 +3613,8 @@ function createInstallerRun(options) {
   async function poll() {
     try {
       let snapshot = null;
-      if (hot && state.id) {
-        const read = await options.api.read(state.id, offset);
+      if (hot && state2.id) {
+        const read = await options.api.read(state2.id, offset);
         hot = !read.gone;
         snapshot = read.snapshot;
       }
@@ -3594,7 +3623,7 @@ function createInstallerRun(options) {
     } catch {
       failingSince ?? (failingSince = Date.now());
     }
-    state.lost = failingSince !== null && Date.now() - failingSince >= LOST_AFTER_MS;
+    state2.lost = failingSince !== null && Date.now() - failingSince >= LOST_AFTER_MS;
     emit();
     if (!shouldPoll()) {
       chain.stop();
@@ -3613,14 +3642,14 @@ function createInstallerRun(options) {
   }
   return {
     get state() {
-      return { ...state };
+      return { ...state2 };
     },
     // A tab coming into view reads the run once, and goes on reading while it runs.
     setShown(next) {
       shown2 = next;
       if (shown2) {
         readNow();
-      } else if (!state.running) {
+      } else if (!state2.running) {
         chain.stop();
       }
     },
@@ -3631,10 +3660,10 @@ function createInstallerRun(options) {
       }
     },
     async start(action, variant = "", purge = false) {
-      if (state.running || state.starting) {
+      if (state2.running || state2.starting) {
         return;
       }
-      state.starting = true;
+      state2.starting = true;
       emit();
       try {
         const result = await options.api.start(
@@ -3644,8 +3673,8 @@ function createInstallerRun(options) {
           options.lang()
         );
         follow(result.id);
-        state = {
-          ...state,
+        state2 = {
+          ...state2,
           id: result.id,
           action: result.started ? action : null,
           starting: false,
@@ -3664,7 +3693,7 @@ function createInstallerRun(options) {
         hot = true;
         readNow();
       } catch (error) {
-        state.starting = false;
+        state2.starting = false;
         options.onStartFailed(
           error instanceof Error ? error.message : String(error)
         );
@@ -3672,24 +3701,24 @@ function createInstallerRun(options) {
       emit();
     },
     async input(data) {
-      if (!state.running || !state.interactive || !state.id) {
+      if (!state2.running || !state2.interactive || !state2.id) {
         return;
       }
-      await options.api.input(state.id, data);
+      await options.api.input(state2.id, data);
       chain.now();
     },
     // install.sh stops while it has changed nothing and otherwise finishes what it changes; the
     // run's end says which.
     async stop() {
-      if (!state.running || !state.id || state.stopping) {
+      if (!state2.running || !state2.id || state2.stopping) {
         return;
       }
-      const id = state.id;
+      const id = state2.id;
       stopAsked = true;
-      state.stopping = true;
+      state2.stopping = true;
       emit();
       const accepted = await options.api.stop(id).catch(() => false);
-      if (!accepted && state.id === id) {
+      if (!accepted && state2.id === id) {
         stopAsked = false;
       }
       readNow();
@@ -3847,9 +3876,9 @@ var TerminalScreen = class {
       (line) => line.map((cell) => cell.ch).join("").replace(/\s+$/, "")
     ).join("\n").replace(/\n+$/, "");
   }
-  touch(row2) {
-    if (row2 < this.dirtyFrom) {
-      this.dirtyFrom = row2;
+  touch(row3) {
+    if (row3 < this.dirtyFrom) {
+      this.dirtyFrom = row3;
     }
   }
   feed(ch) {
@@ -4130,9 +4159,9 @@ function createTerminal(options) {
   input.setAttribute("autocorrect", "off");
   input.spellcheck = false;
   input.tabIndex = -1;
-  const root = document.createElement("div");
-  root.className = "fkp_terminal";
-  root.append(output, input);
+  const root2 = document.createElement("div");
+  root2.className = "fkp_terminal";
+  root2.append(output, input);
   const lineNodes = [];
   let inputEnabled = false;
   let composing = false;
@@ -4156,16 +4185,16 @@ function createTerminal(options) {
   if (typeof ResizeObserver !== "undefined") {
     new ResizeObserver(keepToEnd).observe(output);
   }
-  function drawLine(row2, cursor2) {
-    let node = lineNodes[row2];
+  function drawLine(row3, cursor2) {
+    let node = lineNodes[row3];
     if (!node) {
       node = document.createElement("span");
       node.className = "fkp_terminal__line";
-      lineNodes[row2] = node;
+      lineNodes[row3] = node;
       output.appendChild(node);
     }
-    const parts = row2 === 0 ? [] : [document.createTextNode("\n")];
-    for (const run of lineRuns(screen.lines[row2], cursor2)) {
+    const parts = row3 === 0 ? [] : [document.createTextNode("\n")];
+    for (const run of lineRuns(screen.lines[row3], cursor2)) {
       parts.push(span(run));
     }
     node.replaceChildren(...parts);
@@ -4182,8 +4211,8 @@ function createTerminal(options) {
     while (lineNodes.length > screen.lines.length) {
       lineNodes.pop()?.remove();
     }
-    for (let row2 = Math.max(0, from); row2 < screen.lines.length; row2++) {
-      drawLine(row2, row2 === cursorRow ? screen.col : null);
+    for (let row3 = Math.max(0, from); row3 < screen.lines.length; row3++) {
+      drawLine(row3, row3 === cursorRow ? screen.col : null);
     }
     screen.dirtyFrom = screen.lines.length;
     drawnCursorRow = cursorRow;
@@ -4240,19 +4269,19 @@ function createTerminal(options) {
   });
   input.addEventListener(
     "focus",
-    () => root.classList.add("fkp_terminal--focused")
+    () => root2.classList.add("fkp_terminal--focused")
   );
   input.addEventListener(
     "blur",
-    () => root.classList.remove("fkp_terminal--focused")
+    () => root2.classList.remove("fkp_terminal--focused")
   );
-  root.addEventListener("click", () => {
+  root2.addEventListener("click", () => {
     if (inputEnabled && !window.getSelection()?.toString()) {
       input.focus({ preventScroll: true });
     }
   });
   return {
-    element: root,
+    element: root2,
     write(data) {
       screen.write(data);
       draw();
@@ -4269,7 +4298,7 @@ function createTerminal(options) {
         return;
       }
       inputEnabled = enabled;
-      root.classList.toggle("fkp_terminal--input", enabled);
+      root2.classList.toggle("fkp_terminal--input", enabled);
       if (!enabled) {
         pending = "";
         input.blur();
@@ -4295,26 +4324,26 @@ function installerLanguage() {
 function componentsTabShown() {
   return store.get().tabService.current === "components" || isActiveLuciTab("components");
 }
-function part(root, id) {
-  return root.querySelector(`#${id}`);
+function part(root2, id) {
+  return root2.querySelector(`#${id}`);
 }
-function statusOf(state) {
-  if (state.starting || state.running) {
+function statusOf(state2) {
+  if (state2.starting || state2.running) {
     let text8 = _("in progress");
-    if (state.lost) {
+    if (state2.lost) {
       text8 = _("no answer from the router");
-    } else if (state.stopping) {
+    } else if (state2.stopping) {
       text8 = _("stopping...");
     }
     return { tone: "progress", icon: renderLoaderCircleIcon24, text: text8 };
   }
-  if (state.exit === 0) {
+  if (state2.exit === 0) {
     return { tone: "success", icon: renderCircleCheckIcon24, text: _("done") };
   }
   return {
     tone: "error",
     icon: renderCircleXIcon24,
-    text: state.interrupted || state.stopping ? _("interrupted") : _("failed")
+    text: state2.interrupted || state2.stopping ? _("interrupted") : _("failed")
   };
 }
 var AFTER_RUN_TEXTS = {
@@ -4326,7 +4355,7 @@ function initController() {
     return;
   }
   controllerInitialized = true;
-  const root = pageRoot;
+  const root2 = pageRoot;
   const terminal = createTerminal({
     label: _("Installer output"),
     onInput: (data) => void run.input(data),
@@ -4372,7 +4401,7 @@ function initController() {
     logButton,
     copyButton
   ]);
-  part(root, "components-run").append(
+  part(root2, "components-run").append(
     textE("div", { class: "fkp_components-page__run-header" }, [
       textE("div", { class: "fkp_components-page__run-title" }, [
         renderSquareTerminalIcon24(),
@@ -4384,29 +4413,29 @@ function initController() {
   );
   let runState = null;
   let runDrawn = "";
-  function renderRun(state) {
-    runSide.hidden = !state.id && !state.starting;
-    stopButton.hidden = !state.running || !state.id;
-    stopButton.disabled = state.stopping;
-    logButton.hidden = !state.log;
-    terminal.setInput(state.running && state.interactive);
-    const live = state.starting || state.running;
-    const at = live ? state.startedAt : state.finishedAt;
+  function renderRun(state2) {
+    runSide.hidden = !state2.id && !state2.starting;
+    stopButton.hidden = !state2.running || !state2.id;
+    stopButton.disabled = state2.stopping;
+    logButton.hidden = !state2.log;
+    terminal.setInput(state2.running && state2.interactive);
+    const live = state2.starting || state2.running;
+    const at = live ? state2.startedAt : state2.finishedAt;
     const drawn = JSON.stringify([
       live,
       at,
-      state.exit,
-      state.interrupted,
-      state.stopping,
-      state.lost,
-      state.after
+      state2.exit,
+      state2.interrupted,
+      state2.stopping,
+      state2.lost,
+      state2.after
     ]);
     if (drawn === runDrawn) {
       return;
     }
     runDrawn = drawn;
-    const status = statusOf(state);
-    const after = state.after ? ` \xB7 ${AFTER_RUN_TEXTS[state.after]()}` : "";
+    const status = statusOf(state2);
+    const after = state2.after ? ` \xB7 ${AFTER_RUN_TEXTS[state2.after]()}` : "";
     runStatus.className = `fkp_components-page__run-status fkp_components-page__run-status--${status.tone}`;
     runStatus.replaceChildren(
       ...at === null ? [] : [
@@ -4435,11 +4464,11 @@ function initController() {
     }
   }
   let actionsDrawn = "";
-  function renderActions(state) {
+  function renderActions(state2) {
     const operation = store.get().serviceState.data.forkopBusy;
-    const live = state.starting || state.running;
+    const live = state2.starting || state2.running;
     const blocked = live || operation !== null && operation !== "install";
-    const drawn = JSON.stringify([blocked, live && state.action]);
+    const drawn = JSON.stringify([blocked, live && state2.action]);
     if (drawn === actionsDrawn) {
       return;
     }
@@ -4448,11 +4477,11 @@ function initController() {
       classNames,
       icon,
       text: text8,
-      loading: live && state.action === action,
+      loading: live && state2.action === action,
       disabled: blocked,
       onClick
     });
-    part(root, "components-actions").replaceChildren(
+    part(root2, "components-actions").replaceChildren(
       textE("b", {}, _("Available actions")),
       button(
         "update",
@@ -4476,10 +4505,10 @@ function initController() {
   function renderVersions() {
     const info = store.get().diagnosticsSystemInfo;
     const loaded = Boolean(info.loaded);
-    part(root, "components-forkop-version").replaceChildren(
+    part(root2, "components-forkop-version").replaceChildren(
       loaded ? info.forkop_version : ""
     );
-    const core = part(root, "components-core-version");
+    const core = part(root2, "components-core-version");
     core.replaceChildren(loaded ? info.sing_box_version : "");
     if (loaded && info.sing_box_variant) {
       core.append(
@@ -4512,7 +4541,7 @@ function initController() {
       return;
     }
     configDrawn = drawn;
-    part(root, "components-config").replaceChildren(
+    part(root2, "components-config").replaceChildren(
       textE("b", {}, _("Configuration")),
       textE("div", { class: "fkp_components-page__config-buttons" }, [
         renderButton({
@@ -4612,10 +4641,10 @@ function initController() {
     api: installerApi,
     terminal,
     lang: installerLanguage,
-    onChange: (state) => {
-      runState = state;
-      renderRun(state);
-      renderActions(state);
+    onChange: (state2) => {
+      runState = state2;
+      renderRun(state2);
+      renderActions(state2);
       renderConfig();
     },
     onStartFailed: (message2) => showToast(message2, "error"),
@@ -4712,7 +4741,7 @@ controls at least, growing with its output up to its limit. */
     grid-template-columns: minmax(0, 1fr);
     grid-row-gap: 10px;
     padding: 10px;
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
 }
 
@@ -4753,7 +4782,7 @@ controls at least, growing with its output up to its limit. */
     padding: 0.1rem 0.35rem;
     border-radius: 0.25rem;
     color: var(--text-color-medium);
-    background: var(--background-color-low);
+    background: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
     font-size: 0.72rem;
     line-height: 1.2;
     vertical-align: 0.08rem;
@@ -4764,7 +4793,7 @@ controls at least, growing with its output up to its limit. */
     flex-direction: column;
     min-width: 0;
     overflow: hidden;
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
 }
 
@@ -4776,7 +4805,7 @@ controls at least, growing with its output up to its limit. */
     gap: 6px 10px;
     min-height: 26px;
     padding: 4px 6px 4px 10px;
-    background: var(--background-color-low, lightgray);
+    background: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
 }
 
 .fkp_components-page__run-title {
@@ -5152,8 +5181,8 @@ function renderReport(report2, stale, onCopy) {
     ] : []
   ];
 }
-function renderStatus(state) {
-  return state.loading ? textE("div", { class: "fkp_dashboard-page__exit-panel__status" }, [
+function renderStatus(state2) {
+  return state2.loading ? textE("div", { class: "fkp_dashboard-page__exit-panel__status" }, [
     renderLoaderCircleIcon24(),
     textE("span", {}, _("Finding the exit\u2026"))
   ]) : textE(
@@ -5161,11 +5190,11 @@ function renderStatus(state) {
     {
       class: "fkp_dashboard-page__exit-panel__status fkp_dashboard-page__exit-panel__status--error"
     },
-    _("No answer: %s").format(state.error || _("unknown error"))
+    _("No answer: %s").format(state2.error || _("unknown error"))
   );
 }
 function renderExitPanel({
-  state,
+  state: state2,
   nodeName,
   onRefresh,
   onCopy
@@ -5199,14 +5228,14 @@ function renderExitPanel({
             class: "btn fkp_dashboard-page__exit-panel__icon-button",
             title: _("Check again"),
             "aria-label": _("Check again"),
-            "aria-busy": state.loading ? "true" : void 0,
-            disabled: state.loading ? true : void 0,
+            "aria-busy": state2.loading ? "true" : void 0,
+            disabled: state2.loading ? true : void 0,
             click: () => onRefresh()
           },
-          state.loading ? renderLoaderCircleIcon24() : renderRotateCcwIcon24()
+          state2.loading ? renderLoaderCircleIcon24() : renderRotateCcwIcon24()
         )
       ]),
-      ...state.report ? renderReport(state.report, state.loading, onCopy) : [renderStatus(state)]
+      ...state2.report ? renderReport(state2.report, state2.loading, onCopy) : [renderStatus(state2)]
     ]
   );
 }
@@ -5273,8 +5302,8 @@ function renderUpdated(seconds3) {
     updatedLabel(seconds3)
   );
 }
-function refreshSubscriptionAges(root) {
-  root.querySelectorAll(`time.${UPDATED_CLASS}`).forEach((node) => {
+function refreshSubscriptionAges(root2) {
+  root2.querySelectorAll(`time.${UPDATED_CLASS}`).forEach((node) => {
     const label = updatedLabel(Date.parse(node.dateTime) / 1e3);
     if (node.textContent !== label) {
       node.textContent = label;
@@ -5362,7 +5391,7 @@ function renderSubscriptionMetadata(metadata) {
         "div",
         { class: "fkp_dashboard-page__subscription-meta__facts" },
         rows.map(
-          (row2) => textE(
+          (row3) => textE(
             "div",
             { class: "fkp_dashboard-page__subscription-meta__fact" },
             [
@@ -5371,14 +5400,14 @@ function renderSubscriptionMetadata(metadata) {
                 {
                   class: "fkp_dashboard-page__subscription-meta__fact-key"
                 },
-                row2.label
+                row3.label
               ),
               textE(
                 "span",
                 {
                   class: "fkp_dashboard-page__subscription-meta__fact-value"
                 },
-                row2.value
+                row3.value
               )
             ]
           )
@@ -5715,9 +5744,9 @@ function renderDefaultState({
     ]
   ]);
 }
-function renderSectionsPlaceholder(state) {
+function renderSectionsPlaceholder(state2) {
   return renderSections({
-    ...state,
+    ...state2,
     section: {
       code: "",
       sectionName: "",
@@ -6392,8 +6421,8 @@ async function loadCoreFeatures() {
 }
 
 // src/forkop/services/uiState.service.ts
-function isRunningAction(state) {
-  return state.running === true;
+function isRunningAction(state2) {
+  return state2.running === true;
 }
 function getEmptyDiagnosticsActions() {
   return {
@@ -6426,9 +6455,9 @@ function applyServiceState(uiState) {
   });
 }
 function applyActionState(actions = {}) {
-  for (const state of actions.service || []) {
-    if (isRunningAction(state) && state.action !== "reload") {
-      setLocalServiceAction(state.action, false);
+  for (const state2 of actions.service || []) {
+    if (isRunningAction(state2) && state2.action !== "reload") {
+      setLocalServiceAction(state2.action, false);
     }
   }
   const diagnosticsActions = getEmptyDiagnosticsActions();
@@ -8673,8 +8702,8 @@ function getSelectWidget(sectionId, name) {
   return typeof node.querySelector === "function" ? node.querySelector("select") : null;
 }
 function syncSecurityChoices(sectionId, protocol, reset) {
-  const select = getSelectWidget(sectionId, "security");
-  const stored = select ? select.value : option(sectionId, "security");
+  const select2 = getSelectWidget(sectionId, "security");
+  const stored = select2 ? select2.value : option(sectionId, "security");
   const allowed = securitiesFor(protocol || getProtocol(sectionId)).filter(
     (security) => {
       const feature = securityCoreFeature(security);
@@ -8682,13 +8711,13 @@ function syncSecurityChoices(sectionId, protocol, reset) {
     }
   );
   const next = !reset && allowed.includes(stored) ? stored : allowed[0];
-  if (!select) {
+  if (!select2) {
     if (stored !== next) {
       uci.set(FORKOP_UCI_PACKAGE, sectionId, "security", next);
     }
     return;
   }
-  select.replaceChildren(
+  select2.replaceChildren(
     ...allowed.map((security) => {
       const feature = securityCoreFeature(security);
       return textE(
@@ -8698,8 +8727,8 @@ function syncSecurityChoices(sectionId, protocol, reset) {
       );
     })
   );
-  select.value = next;
-  select.dispatchEvent(new Event("change", { bubbles: true }));
+  select2.value = next;
+  select2.dispatchEvent(new Event("change", { bubbles: true }));
 }
 var camouflageChoice = /* @__PURE__ */ new Map();
 function camouflageSite(sectionId, reroll) {
@@ -9231,15 +9260,15 @@ function qrMultiply(x, y) {
 function qrReedSolomonDivisor(degree) {
   const result = Array(degree).fill(0);
   result[degree - 1] = 1;
-  let root = 1;
+  let root2 = 1;
   for (let i = 0; i < degree; i += 1) {
     for (let j = 0; j < degree; j += 1) {
-      result[j] = qrMultiply(result[j], root);
+      result[j] = qrMultiply(result[j], root2);
       if (j + 1 < degree) {
         result[j] ^= result[j + 1];
       }
     }
-    root = qrMultiply(root, 2);
+    root2 = qrMultiply(root2, 2);
   }
   return result;
 }
@@ -9436,8 +9465,8 @@ function qrCode(text8) {
   const size = matrix.length;
   const viewSize = size + border * 2;
   const path = [];
-  matrix.forEach((row2, y) => {
-    row2.forEach((dark, x) => {
+  matrix.forEach((row3, y) => {
+    row3.forEach((dark, x) => {
       if (dark) {
         path.push(`M${x + border},${y + border}h1v1h-1z`);
       }
@@ -9619,7 +9648,7 @@ function renderCloseRow() {
     )
   ]);
 }
-function showQrModal(caption, code, row2) {
+function showQrModal(caption, code, row3) {
   injectDetailsStyles();
   const qr = qrCode(code);
   const content = textE(
@@ -9635,13 +9664,13 @@ function showQrModal(caption, code, row2) {
         textE("div", { class: "fkp-qr__name" }, caption.name),
         ...caption.details ? [textE("div", { class: "fkp-qr__details" }, caption.details)] : []
       ]),
-      row2 ?? renderLinkRow(code)
+      row3 ?? renderLinkRow(code)
     ]
   );
   ui.showModal(_("QR code"), [content, renderCloseRow()], "fkp-qr-modal");
   return content;
 }
-function renderQrButton(caption, code, row2) {
+function renderQrButton(caption, code, row3) {
   const label = _("Show a QR code");
   return textE(
     "button",
@@ -9652,7 +9681,7 @@ function renderQrButton(caption, code, row2) {
       "aria-label": label,
       click: (ev) => {
         ev.preventDefault();
-        showQrModal(caption, code, row2?.());
+        showQrModal(caption, code, row3?.());
       }
     },
     iconSvg("qr")
@@ -10191,14 +10220,14 @@ function showTailscaleDetailsModal(title, tag, notRunning) {
         ...pings.results.get(address),
         pending: true
       });
-      render6();
+      render7();
       void pingPeer(tag, address).then((result) => {
         pings.results.set(address, result);
-        render6();
+        render7();
       });
     }
   };
-  const render6 = () => {
+  const render7 = () => {
     if (load && shows()) {
       dom.content(content, renderTailscaleContent(load, notRunning, pings));
     }
@@ -10211,7 +10240,7 @@ function showTailscaleDetailsModal(title, tag, notRunning) {
     }
     void loadTailscaleEndpoint(tag).then((next) => {
       load = next;
-      render6();
+      render7();
     });
   };
   refresh();
@@ -11362,16 +11391,16 @@ function refreshDetailsModal() {
     redrawn.scrollTop = scrollTop;
   }
 }
-function showDetailsModal(title, render6) {
+function showDetailsModal(title, render7) {
   closeDetailsModal();
   const container = textE(
     "div",
     { class: "fkp_dashboard-page__urltest-details" },
-    render6()
+    render7()
   );
   activeDetailsModal = {
     container,
-    render: render6,
+    render: render7,
     unsubscribe: store.subscribeKey("sectionsWidget", () => {
       refreshDetailsModal();
     })
@@ -11851,7 +11880,7 @@ fill the column. */
 .fkp_dashboard-page__widgets-section__item {
     box-sizing: border-box;
     height: 100%;
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     padding: 10px;
     min-width: 0;
@@ -11867,7 +11896,7 @@ fill the column. */
 /* A header band in the outline's colour marks where each section starts. */
 .fkp_dashboard-page__outbound-section {
     margin-top: 12px;
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
 }
 
@@ -11880,7 +11909,7 @@ fill the column. */
     gap: 6px 10px;
     min-width: 0;
     padding: 6px 8px 6px 10px;
-    background: var(--background-color-low, lightgray);
+    background: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
 }
 
 .fkp_dashboard-page__outbound-section__title-section--foldable {
@@ -12000,7 +12029,7 @@ dropdown does; it carries the section's own outline and header band. */
     width: 320px;
     max-width: calc(100% - 16px);
     padding: 0 12px 10px;
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     background: var(--background-color-high, Canvas);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
@@ -12016,7 +12045,7 @@ dropdown does; it carries the section's own outline and header band. */
     gap: 12px;
     margin: 0 -12px 10px;
     padding: 6px 6px 6px 12px;
-    background: var(--background-color-low, lightgray);
+    background: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
 }
 
 .fkp_dashboard-page__exit-panel__heading {
@@ -12193,7 +12222,7 @@ dropdown does; it carries the section's own outline and header band. */
 
 .fkp_dashboard-page__subscription-meta {
     grid-column: 1 / -1;
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     padding: 8px 10px;
     background: var(--background-color-high, transparent);
@@ -12333,7 +12362,7 @@ dropdown does; it carries the section's own outline and header band. */
 }
 
 .fkp_dashboard-page__outbound-grid__item {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     padding: 8px 10px;
     transition: border 0.2s ease;
@@ -12675,7 +12704,7 @@ its own name's length. */
 .fkp_dashboard-page__outbound-grid__item__subscription-tag,
 .fkp_dashboard-page__urltest-details__fallback-level {
     color: var(--text-color-medium);
-    background: var(--background-color-low);
+    background: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
 }
 
 .fkp_dashboard-page__flag-emoji {
@@ -12760,17 +12789,17 @@ var SEVERITY = {
   warning: 1,
   error: 2
 };
-function finding(state, key, value) {
-  return { state, key, value };
+function finding(state2, key, value) {
+  return { state: state2, key, value };
 }
 function summarize(items) {
-  const state = items.reduce(
+  const state2 = items.reduce(
     (worst, item) => SEVERITY[item.state] > SEVERITY[worst] ? item.state : worst,
     "success"
   );
   return {
-    state,
-    description: state === "error" ? _("Checks failed") : state === "warning" ? _("Issues detected") : _("Checks passed")
+    state: state2,
+    description: state2 === "error" ? _("Checks failed") : state2 === "warning" ? _("Issues detected") : _("Checks passed")
   };
 }
 function outcome(items) {
@@ -14159,7 +14188,7 @@ controls. */
 }
 
 .fkp_diagnostic-page__controls__actions {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     padding: 10px;
 
@@ -14180,7 +14209,7 @@ controls. */
     width: 0;
     min-width: 100%;
 
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     padding: 10px;
 
@@ -14207,7 +14236,7 @@ controls. */
     padding: 0.1rem 0.35rem;
     border-radius: 0.25rem;
     color: var(--text-color-medium);
-    background: var(--background-color-low);
+    background: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
     font-size: 0.72rem;
     line-height: 1.2;
     vertical-align: 0.08rem;
@@ -14245,7 +14274,7 @@ controls. */
 }
 
 .fkp_diagnostic_alert {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     padding: 10px;
 }
@@ -15504,21 +15533,21 @@ function getKnownRoutes() {
 }
 function renderFilterOptions(id, allLabel, options, selected) {
   const value = options.some((option2) => option2.value === selected) ? selected : ALL_FILTER_VALUE;
-  const select = document.getElementById(id);
-  if (!select) {
+  const select2 = document.getElementById(id);
+  if (!select2) {
     return value;
   }
   const signature = JSON.stringify(options);
   if (signature !== filterSignatures[id]) {
     filterSignatures[id] = signature;
-    select.replaceChildren(
+    select2.replaceChildren(
       textE("option", { value: ALL_FILTER_VALUE }, allLabel),
       ...options.map(
         (option2) => textE("option", { value: option2.value }, option2.label)
       )
     );
   }
-  select.value = value;
+  select2.value = value;
   return value;
 }
 function renderFilters() {
@@ -15702,12 +15731,12 @@ function redrawForAction() {
   holdForSelection();
 }
 function getSelectionValueElements(selection) {
-  const root = document.getElementById("monitoring-status");
-  if (!root) {
+  const root2 = document.getElementById("monitoring-status");
+  if (!root2) {
     return [];
   }
   return Array.from(
-    root.querySelectorAll(
+    root2.querySelectorAll(
       ".fkp_monitoring-page__value[data-copy-value]"
     )
   ).filter((element3) => {
@@ -17107,7 +17136,7 @@ ${PartialStyles}
 
 /* Skeleton styles*/
 .skeleton {
-    background-color: var(--background-color-low, #e0e0e0);
+    background-color: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
     border-radius: 4px;
     position: relative;
     overflow: hidden;
@@ -17194,10 +17223,10 @@ function injectGlobalStyles() {
 
 // src/forkop/tabs/mountTab.ts
 var mountNodes = /* @__PURE__ */ new Map();
-function mountTab(key, render6, initController6) {
+function mountTab(key, render7, initController6) {
   let node = mountNodes.get(key);
   if (!node) {
-    node = render6();
+    node = render7();
     mountNodes.set(key, node);
   }
   const report2 = (error) => console.error(`[TABS] Failed to start the ${key} controller`, error);
@@ -19838,17 +19867,17 @@ function looksLikeOpenVPNConfig(input) {
     `${input || ""}`
   );
 }
-function material(state, directive, kind) {
+function material(state2, directive, kind) {
   let content = directive.inline;
   if (content == null) {
     const reference = directive.args[0];
     if (!reference || isInlineReference(reference)) {
-      content = state.blocks.get(directive.name);
+      content = state2.blocks.get(directive.name);
       if (content == null) {
         fail(_("%s is empty").format(directive.name));
       }
     } else {
-      content = state.files[basename(reference)];
+      content = state2.files[basename(reference)];
       if (content == null) {
         fail(
           _("Missing file %s: select it together with the profile").format(
@@ -19866,18 +19895,18 @@ function inlineDirection(directive) {
   const value = directive.args[1];
   return directive.inline == null && value != null ? value : "";
 }
-function addRemote(state, directive, network2) {
+function addRemote(state2, directive, network2) {
   const [server2, remotePort, proto] = directive.args;
   if (!server2) fail(_("remote: no server"));
   if (remotePort != null) port(remotePort, "remote");
-  state.remotes.push({
+  state2.remotes.push({
     server: server2,
     port: remotePort || "",
     network: proto ? transport2(proto, "remote") : network2
   });
 }
-function readConnection(state, directive) {
-  const before = state.remotes.length;
+function readConnection(state2, directive) {
+  const before = state2.remotes.length;
   let network2 = "";
   let connectionPort = "";
   for (const child of directive.children || []) {
@@ -19885,15 +19914,15 @@ function readConnection(state, directive) {
     else if (child.name === "port" || child.name === "rport") {
       port(child.args[0], child.name);
       connectionPort = child.args[0];
-    } else if (child.name === "remote") addRemote(state, child, "");
+    } else if (child.name === "remote") addRemote(state2, child, "");
   }
-  state.remotes.slice(before).forEach((remote) => {
+  state2.remotes.slice(before).forEach((remote) => {
     remote.port || (remote.port = connectionPort);
     remote.network || (remote.network = network2);
   });
 }
-function readCompression(state, directive) {
-  const { endpoint } = state;
+function readCompression(state2, directive) {
+  const { endpoint } = state2;
   delete endpoint.compression;
   delete endpoint.compression_lzo;
   if (directive.name === "comp-lzo") {
@@ -19912,12 +19941,12 @@ function readCompression(state, directive) {
     fail(_("compress: unsupported algorithm %s").format(directive.args[0]));
   }
 }
-function readDirective(state, directive) {
+function readDirective(state2, directive) {
   const { name, args } = directive;
-  const { endpoint, tls } = state;
+  const { endpoint, tls } = state2;
   if (IGNORED.has(name)) return;
   if (SKIPPED.has(name)) {
-    state.skipped.add(name);
+    state2.skipped.add(name);
     return;
   }
   if (SERVER_DIRECTIVES.has(name)) {
@@ -19933,33 +19962,33 @@ function readDirective(state, directive) {
       }
       return;
     case "proto":
-      state.network = transport2(args[0], name);
+      state2.network = transport2(args[0], name);
       return;
     case "port":
     case "rport":
       port(args[0], name);
-      state.port = args[0];
+      state2.port = args[0];
       return;
     case "remote":
-      addRemote(state, directive, "");
+      addRemote(state2, directive, "");
       return;
     case "connection":
-      readConnection(state, directive);
+      readConnection(state2, directive);
       return;
     case "remote-random":
       endpoint.remote_random = true;
       return;
     case "ca":
-      tls.certificate = lines(material(state, directive, "ca"));
+      tls.certificate = lines(material(state2, directive, "ca"));
       return;
     case "cert":
-      tls.client_certificate = lines(material(state, directive, "certificate"));
+      tls.client_certificate = lines(material(state2, directive, "certificate"));
       return;
     case "extra-certs":
-      tls.extra_certificates = lines(material(state, directive, "certificate"));
+      tls.extra_certificates = lines(material(state2, directive, "certificate"));
       return;
     case "key":
-      tls.client_key = lines(material(state, directive, "key"));
+      tls.client_key = lines(material(state2, directive, "key"));
       return;
     case "pkcs12":
       fail(
@@ -19974,33 +20003,33 @@ function readDirective(state, directive) {
       );
       return;
     case "tls-auth":
-      state.wrap = {
+      state2.wrap = {
         type: "tls_auth",
-        key: lines(material(state, directive, "static"))
+        key: lines(material(state2, directive, "static"))
       };
-      state.wrapDirection = inlineDirection(directive);
+      state2.wrapDirection = inlineDirection(directive);
       return;
     case "tls-crypt":
-      state.wrap = {
+      state2.wrap = {
         type: "tls_crypt",
-        key: lines(material(state, directive, "static"))
+        key: lines(material(state2, directive, "static"))
       };
       return;
     case "tls-crypt-v2":
-      state.wrap = {
+      state2.wrap = {
         type: "tls_crypt_v2",
-        key: lines(material(state, directive, "crypt-v2"))
+        key: lines(material(state2, directive, "crypt-v2"))
       };
       return;
     case "secret":
-      state.staticKey = material(state, directive, "static");
-      state.staticDirection = inlineDirection(directive);
+      state2.staticKey = material(state2, directive, "static");
+      state2.staticDirection = inlineDirection(directive);
       return;
     case "key-direction":
-      state.keyDirection = args[0] || "";
+      state2.keyDirection = args[0] || "";
       return;
     case "auth-user-pass":
-      state.login = directive;
+      state2.login = directive;
       return;
     case "verify-x509-name": {
       if (!args[0]) fail(_("verify-x509-name: no name"));
@@ -20013,19 +20042,19 @@ function readDirective(state, directive) {
       return;
     }
     case "remote-cert-tls":
-      state.remoteCertTls = `${args[0] || ""}`.toLowerCase();
+      state2.remoteCertTls = `${args[0] || ""}`.toLowerCase();
       return;
     case "remote-cert-eku":
       if (/^(TLS Web Server Authentication|serverAuth|1\.3\.6\.1\.5\.5\.7\.3\.1)$/i.test(
         args.join(" ")
       )) {
-        state.remoteCertTls = "server";
+        state2.remoteCertTls = "server";
       } else {
-        state.skipped.add(name);
+        state2.skipped.add(name);
       }
       return;
     case "ns-cert-type":
-      state.nsCertType = `${args[0] || ""}`.toLowerCase();
+      state2.nsCertType = `${args[0] || ""}`.toLowerCase();
       return;
     case "peer-fingerprint": {
       const fingerprints = `${directive.inline ?? args.join(" ")}`.split(/[\s,;]+/).filter(Boolean).map((value) => value.replace(/:/g, "").toLowerCase());
@@ -20045,21 +20074,21 @@ function readDirective(state, directive) {
       tls.cipher = args[0];
       return;
     case "cipher":
-      state.cipher = cipherName(args[0]);
+      state2.cipher = cipherName(args[0]);
       return;
     case "data-ciphers":
     case "ncp-ciphers":
-      state.dataCiphers = `${args[0] || ""}`.split(":").filter(Boolean).map(cipherName);
+      state2.dataCiphers = `${args[0] || ""}`.split(":").filter(Boolean).map(cipherName);
       return;
     case "data-ciphers-fallback":
-      state.fallback = cipherName(args[0]);
+      state2.fallback = cipherName(args[0]);
       return;
     case "auth":
       endpoint.auth = digestName(args[0]);
       return;
     case "comp-lzo":
     case "compress":
-      readCompression(state, directive);
+      readCompression(state2, directive);
       return;
     case "allow-compression":
       endpoint.allow_compression = `${args[0] || ""}`.toLowerCase();
@@ -20094,36 +20123,36 @@ function readDirective(state, directive) {
       const length = netmaskLength(args[1]);
       if (!args[0] || !args[1]) fail(_("ifconfig: needs two addresses"));
       if (length >= 0 && length < 31) {
-        state.addresses.push(`${args[0]}/${length}`);
+        state2.addresses.push(`${args[0]}/${length}`);
       } else {
-        state.addresses.push(`${args[0]}/32`);
-        state.peerAddress = args[1];
+        state2.addresses.push(`${args[0]}/32`);
+        state2.peerAddress = args[1];
       }
       return;
     }
     case "ifconfig-ipv6":
       if (!args[0]) fail(_("ifconfig-ipv6: needs an address"));
-      state.addresses.push(args[0].includes("/") ? args[0] : `${args[0]}/128`);
-      state.peerAddress6 = args[1] || "";
+      state2.addresses.push(args[0].includes("/") ? args[0] : `${args[0]}/128`);
+      state2.peerAddress6 = args[1] || "";
       return;
     default:
-      state.skipped.add(name);
+      state2.skipped.add(name);
       return;
   }
 }
 function seconds(value) {
   return `${value}s`;
 }
-function finishServers(state) {
-  const { endpoint } = state;
-  const networks = state.remotes.map(
-    (remote) => remote.network || state.network
+function finishServers(state2) {
+  const { endpoint } = state2;
+  const networks = state2.remotes.map(
+    (remote) => remote.network || state2.network
   );
   endpoint.network = networks[0];
-  const servers2 = state.remotes.map((remote, index) => {
+  const servers2 = state2.remotes.map((remote, index) => {
     const entry = {
       server: remote.server,
-      server_port: port(remote.port || state.port, "remote")
+      server_port: port(remote.port || state2.port, "remote")
     };
     if (networks[index] !== networks[0]) entry.network = networks[index];
     return entry;
@@ -20132,8 +20161,8 @@ function finishServers(state) {
   else endpoint.servers = servers2;
   if (networks[0] === "tcp") delete endpoint.fragment;
 }
-function finishTimers(state) {
-  const { endpoint } = state;
+function finishTimers(state2) {
+  const { endpoint } = state2;
   if (endpoint.ping_interval != null) {
     endpoint.ping_interval = seconds(endpoint.ping_interval);
   }
@@ -20153,24 +20182,24 @@ function finishTimers(state) {
 function keyDirectionName(value) {
   return value === "0" ? "server" : value === "1" ? "client" : "";
 }
-function finishStaticKey(state) {
-  const { endpoint } = state;
+function finishStaticKey(state2) {
+  const { endpoint } = state2;
   endpoint.mode = "static_key";
-  endpoint.static_key = lines(state.staticKey);
+  endpoint.static_key = lines(state2.staticKey);
   const direction = keyDirectionName(
-    state.staticDirection || state.keyDirection
+    state2.staticDirection || state2.keyDirection
   );
   if (direction) endpoint.key_direction = direction;
-  endpoint.cipher = state.cipher || "BF-CBC";
+  endpoint.cipher = state2.cipher || "BF-CBC";
   if (/-(GCM|POLY1305)$/.test(`${endpoint.cipher}`)) {
     fail(_("A static key profile needs a CBC cipher"));
   }
-  if (!state.addresses.length) {
+  if (!state2.addresses.length) {
     fail(_("A static key profile needs ifconfig"));
   }
-  endpoint.address = state.addresses;
-  if (state.peerAddress) endpoint.peer_address = state.peerAddress;
-  if (state.peerAddress6) endpoint.peer_address_ipv6 = state.peerAddress6;
+  endpoint.address = state2.addresses;
+  if (state2.peerAddress) endpoint.peer_address = state2.peerAddress;
+  if (state2.peerAddress6) endpoint.peer_address_ipv6 = state2.peerAddress6;
   for (const key of [
     "compression",
     "compression_lzo",
@@ -20181,8 +20210,8 @@ function finishStaticKey(state) {
     delete endpoint[key];
   }
 }
-function finishTls(state) {
-  const { endpoint, tls } = state;
+function finishTls(state2) {
+  const { endpoint, tls } = state2;
   if (!tls.certificate && !tls.peer_fingerprint) {
     fail(_("No CA certificate (ca)"));
   }
@@ -20198,35 +20227,35 @@ function finishTls(state) {
     ];
     delete tls.extra_certificates;
   }
-  if (state.wrap) {
-    if (state.wrap.type === "tls_auth") {
+  if (state2.wrap) {
+    if (state2.wrap.type === "tls_auth") {
       const direction = keyDirectionName(
-        state.wrapDirection || state.keyDirection
+        state2.wrapDirection || state2.keyDirection
       );
-      if (direction) state.wrap.direction = direction;
+      if (direction) state2.wrap.direction = direction;
     }
-    tls.control_wrap = state.wrap;
+    tls.control_wrap = state2.wrap;
   }
-  if (state.remoteCertTls !== "server") {
+  if (state2.remoteCertTls !== "server") {
     tls.remote_certificate_tls = "none";
-    if (state.nsCertType === "server") tls.ns_certificate_type = "server";
+    if (state2.nsCertType === "server") tls.ns_certificate_type = "server";
   }
   endpoint.tls = tls;
-  const fallback = state.fallback || state.cipher;
-  const ciphers = state.dataCiphers || OPENVPN_DEFAULT_DATA_CIPHERS;
-  if (state.cipher && !ciphers.includes(state.cipher)) {
-    endpoint.data_ciphers = [...ciphers, state.cipher];
-  } else if (state.dataCiphers) {
-    endpoint.data_ciphers = state.dataCiphers;
+  const fallback = state2.fallback || state2.cipher;
+  const ciphers = state2.dataCiphers || OPENVPN_DEFAULT_DATA_CIPHERS;
+  if (state2.cipher && !ciphers.includes(state2.cipher)) {
+    endpoint.data_ciphers = [...ciphers, state2.cipher];
+  } else if (state2.dataCiphers) {
+    endpoint.data_ciphers = state2.dataCiphers;
   }
   if (fallback) endpoint.data_ciphers_fallback = fallback;
   if (!endpoint.allow_compression && (["yes", "adaptive"].includes(`${endpoint.compression_lzo}`) || ["lz4", "lz4-v2"].includes(`${endpoint.compression}`))) {
     endpoint.allow_compression = "asym";
   }
-  const login = state.login;
+  const login = state2.login;
   if (login) {
     const reference = login.args[0];
-    const content = login.inline ?? (reference && !isInlineReference(reference) ? state.files[basename(reference)] : state.blocks.get("auth-user-pass"));
+    const content = login.inline ?? (reference && !isInlineReference(reference) ? state2.files[basename(reference)] : state2.blocks.get("auth-user-pass"));
     const [username = "", password = ""] = `${content || ""}`.split(/\r?\n/);
     if (username) endpoint.username = username;
     if (password) endpoint.password = password;
@@ -20234,7 +20263,7 @@ function finishTls(state) {
 }
 function buildEndpoint(input, files) {
   const directives = readDirectives(`${input || ""}`.split(/\r?\n/));
-  const state = {
+  const state2 = {
     files: Object.fromEntries(
       Object.entries(files).map(([name, content]) => [basename(name), content])
     ),
@@ -20262,20 +20291,20 @@ function buildEndpoint(input, files) {
     peerAddress: "",
     peerAddress6: ""
   };
-  directives.forEach((directive) => readDirective(state, directive));
-  if (!state.remotes.length) {
+  directives.forEach((directive) => readDirective(state2, directive));
+  if (!state2.remotes.length) {
     fail(
       looksLikeOpenVPNConfig(input) ? _("No remote directive") : _("This is not an OpenVPN profile")
     );
   }
-  finishServers(state);
-  finishTimers(state);
-  if (state.staticKey) finishStaticKey(state);
-  else finishTls(state);
+  finishServers(state2);
+  finishTimers(state2);
+  if (state2.staticKey) finishStaticKey(state2);
+  else finishTls(state2);
   return {
-    endpoint: state.endpoint,
-    login: !state.staticKey && !!state.login,
-    skipped: [...state.skipped].sort()
+    endpoint: state2.endpoint,
+    login: !state2.staticKey && !!state2.login,
+    skipped: [...state2.skipped].sort()
   };
 }
 function parseOpenVPNConfig(input, files = {}) {
@@ -20879,7 +20908,7 @@ function draft(files) {
     browser: false
   };
 }
-function fileContent(state, reference) {
+function fileContent(state2, reference) {
   if (/^(pkcs11|system):/i.test(reference)) {
     fail2(_("The key is kept by the system or a token and cannot be exported"));
   }
@@ -20891,7 +20920,7 @@ function fileContent(state, reference) {
       ).format(name, name)
     );
   }
-  const content = state.files[name];
+  const content = state2.files[name];
   if (content == null) {
     fail2(
       _("Missing file %s: select it together with the profile").format(name)
@@ -20899,8 +20928,8 @@ function fileContent(state, reference) {
   }
   return content.trim();
 }
-function material3(state, reference, kind) {
-  const content = fileContent(state, reference);
+function material3(state2, reference, kind) {
+  const content = fileContent(state2, reference);
   const check = checkMaterial(kind, content);
   if (check !== true) fail2(`${basename2(reference)}: ${check}`);
   return lines2(content);
@@ -21088,16 +21117,16 @@ var TOKEN_MODES = {
   totp: "totp",
   oidc: "oidc"
 };
-function applyOption(state, name, value) {
-  const { endpoint, tls } = state;
+function applyOption(state2, name, value) {
+  const { endpoint, tls } = state2;
   if (IGNORED_OPTIONS.has(name)) return;
   if (SKIPPED_OPTIONS.has(name)) {
-    state.skipped.add(name);
+    state2.skipped.add(name);
     return;
   }
   switch (name) {
     case "server":
-      state.host = value;
+      state2.host = value;
       return;
     case "protocol":
       endpoint.flavor = flavor(value);
@@ -21112,22 +21141,22 @@ function applyOption(state, name, value) {
       endpoint.auth_group = value;
       return;
     case "usergroup":
-      state.path = value;
+      state2.path = value;
       return;
     case "cookie":
       endpoint.cookie = value;
       return;
     case "certificate":
-      state.certificate = value;
+      state2.certificate = value;
       return;
     case "sslkey":
-      state.key = value;
+      state2.key = value;
       return;
     case "key-password":
       tls.client_key_password = value;
       return;
     case "cafile":
-      tls.certificate_authority = material3(state, value, "ca");
+      tls.certificate_authority = material3(state2, value, "ca");
       return;
     case "no-system-trust":
       tls.system_trust_disabled = true;
@@ -21143,15 +21172,15 @@ function applyOption(state, name, value) {
       return;
     case "token-mode":
       if (TOKEN_MODES[value.toLowerCase()]) {
-        state.tokenMode = TOKEN_MODES[value.toLowerCase()];
+        state2.tokenMode = TOKEN_MODES[value.toLowerCase()];
       } else if (["hotp", "yubioath"].includes(value.toLowerCase())) {
-        state.skipped.add(`token-mode ${value.toLowerCase()}`);
+        state2.skipped.add(`token-mode ${value.toLowerCase()}`);
       } else {
         fail2(_("Unknown token mode %s").format(value));
       }
       return;
     case "token-secret":
-      state.tokenSecret = value.startsWith("@") ? fileContent(state, value.slice(1)) : value;
+      state2.tokenSecret = value.startsWith("@") ? fileContent(state2, value.slice(1)) : value;
       return;
     case "os":
       if (!OPENCONNECT_REPORTED_OS.includes(value)) {
@@ -21197,10 +21226,10 @@ function applyOption(state, name, value) {
       endpoint.xml_post_disabled = true;
       return;
     case "no-external-auth":
-      state.browser = false;
+      state2.browser = false;
       return;
     case "external-browser":
-      state.browser = true;
+      state2.browser = true;
       return;
     case "no-passwd":
       endpoint.password_authentication_disabled = true;
@@ -21230,16 +21259,16 @@ function applyOption(state, name, value) {
       pushTo(endpoint, "form_entries", formEntry(value));
       return;
     case "mca-certificate":
-      tls.mca_certificate = material3(state, value, "certificate");
+      tls.mca_certificate = material3(state2, value, "certificate");
       return;
     case "mca-key":
-      tls.mca_key = material3(state, value, "passphrase-key");
+      tls.mca_key = material3(state2, value, "passphrase-key");
       return;
     case "mca-key-password":
       tls.mca_key_password = value;
       return;
     default:
-      state.skipped.add(name);
+      state2.skipped.add(name);
   }
 }
 function shellWords(line) {
@@ -21275,7 +21304,7 @@ function shellWords(line) {
 }
 var COMMAND_LINE = /(^|\|)\s*(sudo\s+(-\S+\s+)*)?(\S*\/)?openconnect(\s|$)/;
 var SHELL_OPERATORS = /* @__PURE__ */ new Set(["|", "||", "&&", ";", "&"]);
-function readCommandLine(state, input) {
+function readCommandLine(state2, input) {
   const words = shellWords(input.replace(/\\\r?\n/g, " "));
   const start = words.findIndex((word) => /(^|\/)openconnect$/.test(word));
   const end = words.findIndex(
@@ -21286,7 +21315,7 @@ function readCommandLine(state, input) {
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (positional || !arg.startsWith("-") || arg === "-") {
-      state.host = arg;
+      state2.host = arg;
       continue;
     }
     if (arg === "--") {
@@ -21311,7 +21340,7 @@ function readCommandLine(state, input) {
       i += 1;
       value = args[i];
     }
-    applyOption(state, name, value ?? "");
+    applyOption(state2, name, value ?? "");
   }
 }
 function configOption(line) {
@@ -21321,13 +21350,13 @@ function configOption(line) {
   if (!match || !(match[1] in OPTION_ARGUMENTS)) return void 0;
   return { name: match[1], value: `${match[2] ?? ""}` };
 }
-function readConfigFile(state, input) {
+function readConfigFile(state2, input) {
   input.split(/\r?\n/).forEach((line) => {
     const option2 = configOption(line);
     if (option2 === void 0) {
       fail2(_("Unknown option %s").format(line.trim().split(/[\s=]/)[0]));
     }
-    if (option2) applyOption(state, option2.name, option2.value);
+    if (option2) applyOption(state2, option2.name, option2.value);
   });
 }
 function looksLikeConfigFile(input) {
@@ -21376,7 +21405,7 @@ var NM_TOKEN_MODES = {
   totp: "totp",
   manual: "stoken"
 };
-function readNetworkManager(state, input) {
+function readNetworkManager(state2, input) {
   const sections = iniSections(input);
   const exported = sections.openconnect;
   const data = exported ? {
@@ -21397,30 +21426,30 @@ function readNetworkManager(state, input) {
     pem_passphrase_fsid: exported.FSID
   } : sections.vpn || {};
   const secrets = sections["vpn-secrets"] || {};
-  const { endpoint, tls } = state;
-  state.host = text6(data.gateway);
-  if (!state.host) fail2(_("No gateway"));
+  const { endpoint, tls } = state2;
+  state2.host = text6(data.gateway);
+  if (!state2.host) fail2(_("No gateway"));
   const xml = secrets.xmlconfig ? decodeBase64(secrets.xmlconfig) : null;
-  if (xml && !/[.:/]/.test(state.host)) {
+  if (xml && !/[.:/]/.test(state2.host)) {
     const entry = hostEntries(new TextDecoder().decode(xml)).find(
-      (item) => item.name === state.host
+      (item) => item.name === state2.host
     );
     if (entry) {
-      state.host = entry.address;
-      state.path = entry.group;
+      state2.host = entry.address;
+      state2.path = entry.group;
     }
   }
   if (data.protocol) endpoint.flavor = flavor(data.protocol);
   if (nmFile(data.cacert)) {
-    tls.certificate_authority = material3(state, nmFile(data.cacert), "ca");
+    tls.certificate_authority = material3(state2, nmFile(data.cacert), "ca");
   }
-  state.certificate = nmFile(data.usercert);
-  state.key = nmFile(data.userkey);
+  state2.certificate = nmFile(data.usercert);
+  state2.key = nmFile(data.userkey);
   if (nmFile(data.mcacert)) {
-    tls.mca_certificate = material3(state, nmFile(data.mcacert), "certificate");
+    tls.mca_certificate = material3(state2, nmFile(data.mcacert), "certificate");
   }
   if (nmFile(data.mcakey)) {
-    tls.mca_key = material3(state, nmFile(data.mcakey), "passphrase-key");
+    tls.mca_key = material3(state2, nmFile(data.mcakey), "passphrase-key");
   }
   if (data.useragent) endpoint.user_agent = data.useragent;
   if (data.reported_os) {
@@ -21431,15 +21460,15 @@ function readNetworkManager(state, input) {
   }
   if (/^\d+$/.test(text6(data.mtu))) endpoint.mtu = Number(data.mtu);
   if (isYes(data.disable_udp)) endpoint.no_udp = true;
-  if (data.proxy) state.skipped.add("proxy");
-  if (data.csd_wrapper) state.skipped.add("csd_wrapper");
-  if (isYes(data.pem_passphrase_fsid)) state.skipped.add("pem_passphrase_fsid");
+  if (data.proxy) state2.skipped.add("proxy");
+  if (data.csd_wrapper) state2.skipped.add("csd_wrapper");
+  if (isYes(data.pem_passphrase_fsid)) state2.skipped.add("pem_passphrase_fsid");
   const source = text6(data.stoken_source);
   if (NM_TOKEN_MODES[source]) {
-    state.tokenMode = NM_TOKEN_MODES[source];
-    state.tokenSecret = text6(secrets.stoken_string || data.stoken_string);
+    state2.tokenMode = NM_TOKEN_MODES[source];
+    state2.tokenSecret = text6(secrets.stoken_string || data.stoken_string);
   } else if (source && source !== "disabled") {
-    state.skipped.add(`stoken_source ${source}`);
+    state2.skipped.add(`stoken_source ${source}`);
   }
   if (secrets.gwcert)
     pushTo(tls, "peer_fingerprint", fingerprint(secrets.gwcert));
@@ -21492,7 +21521,7 @@ function hostEntries(xml) {
     ipsec: /^ipsec$/i.test(xmlElement(entry[1], "PrimaryProtocol"))
   }));
 }
-function readAnyConnectProfile(state, input) {
+function readAnyConnectProfile(state2, input) {
   const entries = hostEntries(input).filter((entry) => entry.address);
   const usable = entries.filter((entry) => !entry.ipsec);
   if (!entries.length) fail2(_("No server"));
@@ -21502,12 +21531,12 @@ function readAnyConnectProfile(state, input) {
     );
   }
   const [first, ...rest] = usable;
-  state.host = first.address;
-  state.path = first.group;
-  state.others = rest.map((entry) => entry.name || entry.address);
-  state.endpoint.flavor = "anyconnect";
+  state2.host = first.address;
+  state2.path = first.group;
+  state2.others = rest.map((entry) => entry.name || entry.address);
+  state2.endpoint.flavor = "anyconnect";
 }
-function readAnyConnectLink(state, input) {
+function readAnyConnectLink(state2, input) {
   const match = /^anyconnect:(?:\/\/)?(\w+)\/?\??(.*)$/i.exec(input.trim());
   const action = `${match?.[1] || ""}`.toLowerCase();
   if (!match || !["create", "connect"].includes(action)) {
@@ -21521,17 +21550,17 @@ function readAnyConnectLink(state, input) {
   if (/^ipsec$/i.test(query.get("protocol") || "")) {
     fail2(_("The link connects over IPsec, which OpenConnect does not speak"));
   }
-  state.host = text6(query.get("host"));
-  if (!state.host) fail2(_("No host"));
-  state.endpoint.flavor = "anyconnect";
+  state2.host = text6(query.get("host"));
+  if (!state2.host) fail2(_("No host"));
+  state2.endpoint.flavor = "anyconnect";
   const username = text6(query.get("prefill_username"));
   const password = query.get("prefill_password") ?? "";
   const group = text6(query.get("prefill_group_list"));
-  if (username) state.endpoint.username = username;
-  if (password) state.endpoint.password = password;
-  if (group) state.endpoint.auth_group = group;
+  if (username) state2.endpoint.username = username;
+  if (password) state2.endpoint.password = password;
+  if (group) state2.endpoint.auth_group = group;
   if (query.get("prefill_secondary_username")) {
-    state.skipped.add("prefill_secondary_username");
+    state2.skipped.add("prefill_secondary_username");
   }
 }
 var OPENFORTIVPN_IGNORED = /* @__PURE__ */ new Set([
@@ -21550,7 +21579,7 @@ var OPENFORTIVPN_IGNORED = /* @__PURE__ */ new Set([
   "use-resolvconf",
   "use-syslog"
 ]);
-function readOpenFortiVPN(state, input) {
+function readOpenFortiVPN(state2, input) {
   const values = {};
   input.split(/\r?\n/).forEach((raw) => {
     const line = raw.trim();
@@ -21560,11 +21589,11 @@ function readOpenFortiVPN(state, input) {
       values[line.slice(0, equals).trim().toLowerCase()] = line.slice(equals + 1).trim();
     }
   });
-  const { endpoint, tls } = state;
+  const { endpoint, tls } = state2;
   endpoint.flavor = "fortinet";
   if (!values.host) fail2(_("No host"));
-  state.host = values.port ? `${values.host}:${values.port}` : values.host;
-  if (values.realm) state.path = values.realm;
+  state2.host = values.port ? `${values.host}:${values.port}` : values.host;
+  if (values.realm) state2.path = values.realm;
   Object.entries(values).forEach(([key, value]) => {
     if (OPENFORTIVPN_IGNORED.has(key)) return;
     switch (key) {
@@ -21579,13 +21608,13 @@ function readOpenFortiVPN(state, input) {
         endpoint.password = value;
         return;
       case "ca-file":
-        tls.certificate_authority = material3(state, value, "ca");
+        tls.certificate_authority = material3(state2, value, "ca");
         return;
       case "user-cert":
-        state.certificate = value;
+        state2.certificate = value;
         return;
       case "user-key":
-        state.key = value;
+        state2.key = value;
         return;
       case "user-agent":
         endpoint.user_agent = value;
@@ -21594,14 +21623,14 @@ function readOpenFortiVPN(state, input) {
         if (isYes(value)) endpoint.allow_insecure_crypto = true;
         return;
       case "saml-login":
-        state.browser = true;
+        state2.browser = true;
         return;
       default:
-        state.skipped.add(key);
+        state2.skipped.add(key);
     }
   });
 }
-function readJson(state, input) {
+function readJson(state2, input) {
   let parsed;
   try {
     parsed = JSON.parse(input);
@@ -21615,12 +21644,12 @@ function readJson(state, input) {
   delete endpoint.tag;
   if (endpoint.detour != null) {
     delete endpoint.detour;
-    state.skipped.add("detour");
+    state2.skipped.add("detour");
   }
-  state.endpoint = endpoint;
-  state.tls = { ...endpoint.tls || {} };
-  state.host = text6(endpoint.server);
-  state.browser = endpoint.external_auth_disabled !== true;
+  state2.endpoint = endpoint;
+  state2.tls = { ...endpoint.tls || {} };
+  state2.host = text6(endpoint.server);
+  state2.browser = endpoint.external_auth_disabled !== true;
 }
 function format(input) {
   const trimmed3 = input.trim();
@@ -21641,15 +21670,15 @@ function format(input) {
 function looksLikeOpenConnectConfig(input) {
   return format(`${input || ""}`) !== "";
 }
-function finishCertificate(state) {
-  if (!state.certificate && !state.key) return;
-  if (!state.certificate) {
+function finishCertificate(state2) {
+  if (!state2.certificate && !state2.key) return;
+  if (!state2.certificate) {
     fail2(_("A client key without its certificate"));
   }
-  const content = fileContent(state, state.certificate);
-  const both = state.key ? null : splitCertificateAndKey(content);
+  const content = fileContent(state2, state2.certificate);
+  const both = state2.key ? null : splitCertificateAndKey(content);
   const certificate = both ? both.certificate : content;
-  const key = both ? both.key : state.key ? fileContent(state, state.key) : "";
+  const key = both ? both.key : state2.key ? fileContent(state2, state2.key) : "";
   if (!key) {
     fail2(
       _("A client certificate without its key: select the key file with it")
@@ -21662,65 +21691,65 @@ function finishCertificate(state) {
     const check = checkMaterial(kind, value);
     if (check !== true) fail2(check);
   }
-  state.tls.client_certificate = lines2(certificate);
-  state.tls.client_key = lines2(key);
+  state2.tls.client_certificate = lines2(certificate);
+  state2.tls.client_key = lines2(key);
 }
-function finishToken(state) {
-  if (!state.tokenMode) return;
-  if (!state.tokenSecret) {
-    state.skipped.add("token-mode");
+function finishToken(state2) {
+  if (!state2.tokenMode) return;
+  if (!state2.tokenSecret) {
+    state2.skipped.add("token-mode");
     return;
   }
-  state.endpoint.token = {
-    mode: state.tokenMode,
-    secret: state.tokenMode === "totp" ? totpSecret(state.tokenSecret) : state.tokenSecret
+  state2.endpoint.token = {
+    mode: state2.tokenMode,
+    secret: state2.tokenMode === "totp" ? totpSecret(state2.tokenSecret) : state2.tokenSecret
   };
 }
 function buildEndpoint2(input, files) {
-  const state = draft(files);
+  const state2 = draft(files);
   const kind = format(input);
   switch (kind) {
     case "command":
-      readCommandLine(state, input);
+      readCommandLine(state2, input);
       break;
     case "config":
-      readConfigFile(state, input);
+      readConfigFile(state2, input);
       break;
     case "networkmanager":
-      readNetworkManager(state, input);
+      readNetworkManager(state2, input);
       break;
     case "profile":
-      readAnyConnectProfile(state, input);
+      readAnyConnectProfile(state2, input);
       break;
     case "link":
-      readAnyConnectLink(state, input);
+      readAnyConnectLink(state2, input);
       break;
     case "openfortivpn":
-      readOpenFortiVPN(state, input);
+      readOpenFortiVPN(state2, input);
       break;
     case "json":
-      readJson(state, input);
+      readJson(state2, input);
       break;
     default:
       fail2(_("This is not an OpenConnect configuration"));
   }
-  if (!state.host) fail2(_("No server"));
-  const { endpoint } = state;
-  const path = state.path.replace(/^\/+/, "");
+  if (!state2.host) fail2(_("No server"));
+  const { endpoint } = state2;
+  const path = state2.path.replace(/^\/+/, "");
   endpoint.server = server(
-    path ? `${state.host.replace(/\/+$/, "")}/${path}` : state.host
+    path ? `${state2.host.replace(/\/+$/, "")}/${path}` : state2.host
   );
   endpoint.flavor || (endpoint.flavor = "anyconnect");
   if (kind !== "json") {
-    finishCertificate(state);
-    finishToken(state);
+    finishCertificate(state2);
+    finishToken(state2);
   }
-  if (!state.browser) endpoint.external_auth_disabled = true;
-  if (Object.keys(state.tls).length) endpoint.tls = state.tls;
+  if (!state2.browser) endpoint.external_auth_disabled = true;
+  if (Object.keys(state2.tls).length) endpoint.tls = state2.tls;
   return {
     endpoint,
-    skipped: [...state.skipped].sort(),
-    others: state.others
+    skipped: [...state2.skipped].sort(),
+    others: state2.others
   };
 }
 function parseOpenConnectConfig(input, files = {}) {
@@ -24544,9 +24573,9 @@ function validateSubscriptionHeaderValue(_sectionId, value) {
   return /[\r\n\0]/.test(`${value || ""}`) ? _("Line breaks are not allowed") : true;
 }
 function subscriptionHeaderLines(map) {
-  return map.data.sections(map.config, "header").map((row2) => {
-    const name = `${row2.name || ""}`.trim();
-    const value = `${row2.value || ""}`.trim();
+  return map.data.sections(map.config, "header").map((row3) => {
+    const name = `${row3.name || ""}`.trim();
+    const value = `${row3.value || ""}`.trim();
     return `${name}:${value ? ` ${value}` : ""}`;
   });
 }
@@ -26574,8 +26603,8 @@ async function loadTunnelExitNodes(sectionId, tunnelId) {
     )
   };
 }
-function describe({ state, candidates }) {
-  switch (state) {
+function describe({ state: state2, candidates }) {
+  switch (state2) {
     case "signedOut":
       return _(
         "IP address or name of the device. The tunnel is not signed in to its tailnet: check the authorization key"
@@ -29985,27 +30014,694 @@ function createSettingsContent(section2) {
   addServiceOptions(section2);
 }
 
+// src/forkop/tabs/simple/model.ts
+var SOTA_SCHEME2 = "sota://";
+var SOTA_SECTION_ID = "sota";
+var BLOCKED_PRESET = "ru_blocked_all";
+var RU_DIRECT_SECTION_ID = "sota_ru_direct";
+var RU_DIRECT_LISTS = ["ru_only"];
+var RU_DIRECT_DOMAINS = ".ru\n.su\n.xn--p1ai";
+function asList2(value) {
+  if (Array.isArray(value)) return value.map(String).filter(Boolean);
+  return value ? [String(value)] : [];
+}
+function isSotaUrl(url) {
+  return String(url ?? "").trim().toLowerCase().startsWith(SOTA_SCHEME2);
+}
+function sotaKey(url) {
+  const rest = url.trim().slice(SOTA_SCHEME2.length);
+  const key = rest.split(/[?#]/)[0].replace(/\/+$/, "");
+  try {
+    return decodeURIComponent(key).trim();
+  } catch (_e) {
+    return key.trim();
+  }
+}
+function withKey(url, key) {
+  const rest = isSotaUrl(url) ? url.trim().slice(SOTA_SCHEME2.length) : "";
+  const tail = rest.match(/[?#].*$/)?.[0] ?? "";
+  return SOTA_SCHEME2 + encodeURIComponent(key.trim()) + tail;
+}
+function maskKey(key) {
+  return key.length > 8 ? `${key.slice(0, 8)}\u2026` : key;
+}
+function findSota() {
+  const subscriptions = uci.sections(FORKOP_UCI_PACKAGE, "subscription_url");
+  for (const section2 of uci.sections(FORKOP_UCI_PACKAGE, "section")) {
+    const item = subscriptions.find(
+      (sub) => sub.section === section2[".name"] && isSotaUrl(sub.url)
+    );
+    if (item) {
+      return {
+        sectionId: section2[".name"],
+        subscriptionId: item[".name"],
+        key: sotaKey(String(item.url))
+      };
+    }
+  }
+  if (uci.get(FORKOP_UCI_PACKAGE, SOTA_SECTION_ID)) {
+    return { sectionId: SOTA_SECTION_ID, subscriptionId: null, key: "" };
+  }
+  return null;
+}
+function signIn(key) {
+  const found = findSota();
+  if (found?.subscriptionId) {
+    const url = String(uci.get(FORKOP_UCI_PACKAGE, found.subscriptionId, "url") ?? "");
+    uci.set(FORKOP_UCI_PACKAGE, found.subscriptionId, "url", withKey(url, key));
+    uci.set(FORKOP_UCI_PACKAGE, found.sectionId, "enabled", "1");
+    return;
+  }
+  let sectionId = found?.sectionId;
+  if (!sectionId) {
+    sectionId = uci.add(FORKOP_UCI_PACKAGE, "section", SOTA_SECTION_ID) || SOTA_SECTION_ID;
+    uci.set(FORKOP_UCI_PACKAGE, sectionId, "label", "SOTA");
+    uci.set(FORKOP_UCI_PACKAGE, sectionId, "action", "connection");
+    uci.set(FORKOP_UCI_PACKAGE, sectionId, "community_lists", [BLOCKED_PRESET]);
+  }
+  uci.set(FORKOP_UCI_PACKAGE, sectionId, "enabled", "1");
+  const subscriptionId = uci.add(FORKOP_UCI_PACKAGE, "subscription_url");
+  uci.set(FORKOP_UCI_PACKAGE, subscriptionId, "section", sectionId);
+  uci.set(FORKOP_UCI_PACKAGE, subscriptionId, "url", withKey("", key));
+  uci.set(FORKOP_UCI_PACKAGE, subscriptionId, "tag", "sota");
+  uci.set(FORKOP_UCI_PACKAGE, subscriptionId, "server_filter_mode", "all");
+}
+function signOut(setup) {
+  if (setup.subscriptionId) uci.remove(FORKOP_UCI_PACKAGE, setup.subscriptionId);
+  uci.set(FORKOP_UCI_PACKAGE, setup.sectionId, "enabled", "0");
+}
+function selectedLocation(subscriptionId, locations) {
+  if (uci.get(FORKOP_UCI_PACKAGE, subscriptionId, "server_filter_mode") !== "include") {
+    return "";
+  }
+  const kept = asList2(uci.get(FORKOP_UCI_PACKAGE, subscriptionId, "include_outbounds"));
+  return locations.find(
+    (location2) => location2.servers.length === kept.length && location2.servers.every((server2) => kept.includes(server2))
+  )?.name ?? "";
+}
+function setLocation(subscriptionId, location2) {
+  uci.unset(FORKOP_UCI_PACKAGE, subscriptionId, "include_regex");
+  if (!location2) {
+    uci.set(FORKOP_UCI_PACKAGE, subscriptionId, "server_filter_mode", "all");
+    uci.unset(FORKOP_UCI_PACKAGE, subscriptionId, "include_outbounds");
+    return;
+  }
+  uci.set(FORKOP_UCI_PACKAGE, subscriptionId, "server_filter_mode", "include");
+  uci.set(FORKOP_UCI_PACKAGE, subscriptionId, "include_outbounds", [...location2.servers]);
+}
+function routingMode(sectionId) {
+  if (!asList2(uci.get(FORKOP_UCI_PACKAGE, sectionId, "fully_routed_ips")).length) {
+    return "blocked";
+  }
+  return uci.get(FORKOP_UCI_PACKAGE, RU_DIRECT_SECTION_ID, "enabled") === "1" ? "except_ru" : "all";
+}
+function setRuDirect(sectionId, enabled) {
+  if (!uci.get(FORKOP_UCI_PACKAGE, RU_DIRECT_SECTION_ID)) {
+    if (!enabled) return;
+    uci.add(FORKOP_UCI_PACKAGE, "section", RU_DIRECT_SECTION_ID);
+    uci.set(FORKOP_UCI_PACKAGE, RU_DIRECT_SECTION_ID, "label", "SOTA: Russia direct");
+    uci.set(FORKOP_UCI_PACKAGE, RU_DIRECT_SECTION_ID, "action", "bypass");
+    uci.set(FORKOP_UCI_PACKAGE, RU_DIRECT_SECTION_ID, "community_lists", RU_DIRECT_LISTS);
+    uci.set(FORKOP_UCI_PACKAGE, RU_DIRECT_SECTION_ID, "destinations", RU_DIRECT_DOMAINS);
+  }
+  if (enabled) {
+    uci.move(FORKOP_UCI_PACKAGE, RU_DIRECT_SECTION_ID, sectionId, false);
+  }
+  uci.set(FORKOP_UCI_PACKAGE, RU_DIRECT_SECTION_ID, "enabled", enabled ? "1" : "0");
+}
+function setRoutingMode(sectionId, mode, lan2) {
+  if (mode !== "blocked") {
+    if (!lan2) throw new Error(_("Cannot find the LAN subnet"));
+    uci.set(FORKOP_UCI_PACKAGE, sectionId, "fully_routed_ips", [lan2]);
+    setRuDirect(sectionId, mode === "except_ru");
+    return;
+  }
+  setRuDirect(sectionId, false);
+  uci.unset(FORKOP_UCI_PACKAGE, sectionId, "fully_routed_ips");
+  if (!asList2(uci.get(FORKOP_UCI_PACKAGE, sectionId, "community_lists")).length) {
+    uci.set(FORKOP_UCI_PACKAGE, sectionId, "community_lists", [BLOCKED_PRESET]);
+  }
+}
+function ipv4Number(value) {
+  const parts = value.split(".");
+  if (parts.length !== 4) return null;
+  let result = 0;
+  for (const part2 of parts) {
+    if (!/^\d{1,3}$/.test(part2) || Number(part2) > 255) return null;
+    result = result * 256 + Number(part2);
+  }
+  return result;
+}
+function prefixOfMask(mask) {
+  const value = ipv4Number(mask);
+  if (value === null) return null;
+  const bits = value.toString(2).padStart(32, "0");
+  if (!/^1*0*$/.test(bits)) return null;
+  const zero = bits.indexOf("0");
+  return zero === -1 ? 32 : zero;
+}
+function lanSubnet(ipaddr, netmask) {
+  const first = asList2(ipaddr)[0] ?? "";
+  const [address, cidr] = first.split("/");
+  const ip = ipv4Number(address ?? "");
+  const prefix = cidr !== void 0 ? /^\d+$/.test(cidr) && Number(cidr) <= 32 ? Number(cidr) : null : prefixOfMask(String(asList2(netmask)[0] ?? "255.255.255.0"));
+  if (ip === null || prefix === null) return null;
+  const size = 2 ** (32 - prefix);
+  const network2 = Math.floor(ip / size) * size;
+  const octets = [24, 16, 8, 0].map(
+    (shift) => Math.floor(network2 / 2 ** shift) % 256
+  );
+  return `${octets.join(".")}/${prefix}`;
+}
+
+// src/forkop/tabs/simple/styles.ts
+var styles8 = `
+.fkp-simple-page {
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+/* Themes lay cbi-value rows out for their own widgets; these rows hold plain text too. */
+.fkp-simple .cbi-value.fkp-simple__row {
+    display: grid;
+    grid-template-columns: minmax(120px, 200px) minmax(0, 1fr);
+    grid-template-areas: none;
+    grid-template-rows: auto;
+    align-items: center;
+    gap: 6px 16px;
+}
+
+.fkp-simple .cbi-value.fkp-simple__row > .cbi-value-title,
+.fkp-simple .cbi-value.fkp-simple__row > .cbi-value-field {
+    display: block;
+    grid-row: 1;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    text-align: left;
+    justify-self: start;
+}
+
+/* The label on the left, its control on the right. */
+.fkp-simple .cbi-value.fkp-simple__row > .cbi-value-field {
+    justify-self: end;
+    text-align: right;
+}
+
+
+.fkp-simple .cbi-value.fkp-simple__row > .cbi-value-title {
+    grid-column: 1;
+}
+
+.fkp-simple .cbi-value.fkp-simple__row > .cbi-value-field {
+    grid-column: 2;
+}
+
+.fkp-simple__action-row {
+    padding: 18px 0;
+    text-align: center;
+}
+
+.fkp-simple .cbi-button.fkp-simple__action {
+    min-width: 16em;
+    padding: 0.8em 2.4em;
+    border-radius: 999px;
+    font-size: 1.3em;
+    font-weight: 600;
+    line-height: 1.2;
+    height: auto;
+}
+
+.fkp-simple .cbi-button.fkp-simple__action[disabled] {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.fkp-simple__status .cbi-value-field {
+    color: var(--text-color-medium, inherit);
+}
+
+.fkp-simple__advanced {
+    padding-top: 14px;
+    text-align: center;
+    font-size: 0.9em;
+}
+
+.fkp-simple__advanced a,
+.fkp-simple__account a {
+    color: color-mix(in srgb, currentColor 60%, transparent);
+}
+
+.fkp-simple__telegram {
+    margin: 1em 0;
+    text-align: center;
+}
+
+.fkp-simple__key {
+    box-sizing: border-box;
+    width: 100%;
+    margin-bottom: 8px;
+}
+
+.fkp-simple__modal-status {
+    margin-top: 1em;
+}
+`;
+
+// src/forkop/tabs/simple/index.ts
+var ADVANCED_KEY = "forkop.advanced";
+var STATUS_POLL_MS = 2500;
+var LOGIN_POLL_MS = 3e3;
+var LOGIN_POLL_MAX_MS = 5 * 60 * 1e3;
+function isAdvancedMode() {
+  return getLocalStorage()?.getItem(ADVANCED_KEY) === "1";
+}
+function setAdvancedMode(advanced) {
+  getLocalStorage()?.setItem(ADVANCED_KEY, advanced ? "1" : "0");
+  location.reload();
+}
+var state = {
+  setup: null,
+  locations: [],
+  location: "",
+  mode: "blocked",
+  service: "stopped",
+  working: false
+};
+var root = null;
+var pollTimer = null;
+function lan() {
+  return lanSubnet(
+    uci.get("network", "lan", "ipaddr"),
+    uci.get("network", "lan", "netmask")
+  );
+}
+function appliedLocation() {
+  const id = state.setup?.subscriptionId;
+  return id ? selectedLocation(id, state.locations) : "";
+}
+function pendingChanges() {
+  const setup = state.setup;
+  if (!setup?.subscriptionId) return false;
+  return state.location !== appliedLocation() || state.mode !== routingMode(setup.sectionId) || uci.get(FORKOP_UCI_PACKAGE, setup.sectionId, "enabled") !== "1";
+}
+function locationLabel(name) {
+  return name || _("Automatic");
+}
+function modeNote(mode) {
+  if (mode === "all") return _("all traffic");
+  if (mode === "except_ru") return _("all traffic except Russia");
+  return _("blocked services");
+}
+function statusText() {
+  if (!state.setup?.subscriptionId) return _("Not signed in.");
+  if (state.service === "starting") return _("Connecting\u2026");
+  if (state.service === "stopping") return _("Disconnecting\u2026");
+  if (state.service === "running") {
+    return _("Connected \xB7 %s \xB7 %s").format(
+      locationLabel(appliedLocation()),
+      modeNote(routingMode(state.setup.sectionId))
+    );
+  }
+  return _("Disconnected.");
+}
+function buttonState() {
+  if (!state.setup?.subscriptionId) {
+    return { title: _("Sign in"), action: "signin", danger: false };
+  }
+  if (state.service === "starting") {
+    return { title: _("Connecting\u2026"), action: "none", danger: false };
+  }
+  if (state.service === "stopping") {
+    return { title: _("Disconnecting\u2026"), action: "none", danger: true };
+  }
+  if (state.service === "running") {
+    return pendingChanges() ? {
+      title: state.location !== appliedLocation() ? _("Switch to %s").format(locationLabel(state.location)) : _("Apply"),
+      action: "connect",
+      danger: false
+    } : { title: _("Disconnect"), action: "disconnect", danger: true };
+  }
+  return { title: _("Connect"), action: "connect", danger: false };
+}
+async function commit() {
+  await uci.save();
+  await uci.apply(10);
+}
+function fail3(message2) {
+  showToast(message2, "error", 5e3);
+}
+async function refreshService() {
+  const reply = await ForkopShellMethods.getUiState();
+  if (!reply.success) return;
+  const forkop = reply.data.service?.forkop;
+  const busy = forkop?.busy;
+  const action = reply.data.actions?.service?.find((item) => item.running);
+  const busyAction = action?.action ?? busy;
+  if (busyAction === "stop") state.service = "stopping";
+  else if (busyAction) state.service = "starting";
+  else state.service = forkop?.running ? "running" : "stopped";
+}
+async function loadLocations() {
+  const id = state.setup?.subscriptionId;
+  if (!id) return;
+  let reply = await ForkopShellMethods.sotaLocations(id);
+  if (reply.success && !reply.data.locations.length) {
+    await ForkopShellMethods.sotaRefresh();
+    reply = await ForkopShellMethods.sotaLocations(id);
+  }
+  if (!reply.success) {
+    fail3(_("Could not load the countries: %s").format(reply.error));
+    return;
+  }
+  state.locations = reply.data.locations;
+  state.location = appliedLocation();
+}
+async function connect() {
+  const setup = state.setup;
+  if (!setup?.subscriptionId) return;
+  setLocation(
+    setup.subscriptionId,
+    state.locations.find((item) => item.name === state.location) ?? null
+  );
+  setRoutingMode(setup.sectionId, state.mode, lan());
+  uci.set(FORKOP_UCI_PACKAGE, setup.sectionId, "enabled", "1");
+  await commit();
+  if (state.service !== "running") {
+    await ForkopShellMethods.enable();
+    const started2 = await ForkopShellMethods.serviceActionStart("start");
+    if (!started2.success) throw new Error(started2.error);
+    state.service = "starting";
+  }
+}
+async function disconnect() {
+  const stopped = await ForkopShellMethods.serviceActionStart("stop");
+  if (!stopped.success) throw new Error(stopped.error);
+  state.service = "stopping";
+  await ForkopShellMethods.disable();
+}
+async function saveKey(key) {
+  signIn(key);
+  await commit();
+  state.setup = findSota();
+  await loadLocations();
+  update();
+}
+async function signOutAccount() {
+  if (!state.setup || !window.confirm(_("Sign out and remove the SOTA key?"))) {
+    return;
+  }
+  signOut(state.setup);
+  await commit();
+  state.setup = findSota();
+  state.locations = [];
+  state.location = "";
+  update();
+}
+function openSignIn() {
+  let timer = null;
+  let stopped = false;
+  const stop = () => {
+    stopped = true;
+    if (timer !== null) window.clearTimeout(timer);
+  };
+  const close = () => {
+    stop();
+    ui.hideModal();
+  };
+  const status = textE("p", { class: "fkp-simple__modal-status" }, "");
+  const telegram = textE(
+    "p",
+    { class: "fkp-simple__telegram" },
+    _("Preparing a Telegram link\u2026")
+  );
+  const keyInput2 = textE("input", {
+    type: "text",
+    class: "cbi-input-text fkp-simple__key",
+    placeholder: "00000000-0000-0000-0000-000000000000"
+  });
+  const useKey = (key) => {
+    stop();
+    status.textContent = _("Saving the key\u2026");
+    saveKey(key).then(() => ui.hideModal()).catch((error) => {
+      status.textContent = _("Could not save the key: %s").format(
+        error instanceof Error ? error.message : String(error)
+      );
+    });
+  };
+  const poll = (sessionId, startedAt) => {
+    if (stopped) return;
+    if (Date.now() - startedAt > LOGIN_POLL_MAX_MS) {
+      status.textContent = _(
+        "The Telegram sign-in expired. Try again or use a key."
+      );
+      return;
+    }
+    ForkopShellMethods.sotaLoginPoll(sessionId).then((reply) => {
+      if (stopped) return;
+      if (reply.success && reply.data.issued_key && reply.data.status !== "expired") {
+        useKey(reply.data.issued_key);
+        return;
+      }
+      if (reply.success && reply.data.status === "expired") {
+        status.textContent = _(
+          "The Telegram sign-in expired. Try again or use a key."
+        );
+        return;
+      }
+      timer = window.setTimeout(
+        () => poll(sessionId, startedAt),
+        LOGIN_POLL_MS
+      );
+    });
+  };
+  ui.showModal(_("Sign in to SOTA"), [
+    textE("h4", {}, _("Option 1: Telegram")),
+    textE(
+      "p",
+      {},
+      _("Open the link on a device with Telegram and confirm the sign-in.")
+    ),
+    telegram,
+    textE("hr"),
+    textE("h4", {}, _("Option 2: access key")),
+    textE("p", {}, _("Paste the access key you were given:")),
+    keyInput2,
+    textE("div", { class: "right" }, [
+      textE(
+        "button",
+        {
+          class: "cbi-button cbi-button-apply",
+          click: () => {
+            const key = keyInput2.value.trim();
+            if (!/^[A-Za-z0-9._~+=-]{8,256}$/.test(key)) {
+              status.textContent = _("Enter a valid access key.");
+              return;
+            }
+            useKey(key);
+          }
+        },
+        _("Use key")
+      )
+    ]),
+    status,
+    textE("div", { class: "right" }, [
+      textE("button", { class: "cbi-button", click: close }, _("Close"))
+    ])
+  ]);
+  ForkopShellMethods.sotaLoginStart().then((reply) => {
+    if (stopped) return;
+    if (!reply.success) {
+      telegram.textContent = _(
+        "Telegram sign-in is unavailable right now. Use an access key below."
+      );
+      return;
+    }
+    telegram.replaceChildren(
+      textE(
+        "a",
+        {
+          class: "cbi-button cbi-button-action",
+          href: reply.data.deeplink,
+          target: "_blank",
+          rel: "noopener"
+        },
+        _("Open in Telegram")
+      )
+    );
+    poll(reply.data.login_session_id, Date.now());
+  });
+}
+async function runAction(action) {
+  if (action === "signin") {
+    openSignIn();
+    return;
+  }
+  if (action === "none" || state.working) return;
+  state.working = true;
+  update();
+  try {
+    if (action === "connect") await connect();
+    else await disconnect();
+  } catch (error) {
+    fail3(error instanceof Error ? error.message : String(error));
+  } finally {
+    state.working = false;
+    await refreshService();
+    update();
+  }
+}
+function row2(title, field2, name) {
+  return textE("div", { class: `cbi-value fkp-simple__row fkp-simple__${name}` }, [
+    textE("label", { class: "cbi-value-title" }, title),
+    textE("div", { class: "cbi-value-field" }, [field2])
+  ]);
+}
+function select(options, value, onChange, disabled) {
+  const node = textE(
+    "select",
+    { class: "cbi-input-select", disabled: disabled ? "" : void 0 },
+    options.map(
+      ([key, label]) => textE(
+        "option",
+        { value: key, selected: key === value ? "" : void 0 },
+        label
+      )
+    )
+  );
+  node.addEventListener("change", () => onChange(node.value));
+  return node;
+}
+function render6() {
+  const setup = state.setup;
+  const signedIn = !!setup?.subscriptionId;
+  const button = buttonState();
+  const account = signedIn ? textE("span", {}, [
+    _("Linked (key: %s)").format(maskKey(setup.key)),
+    " ",
+    textE(
+      "a",
+      {
+        href: "#",
+        click: (event) => {
+          event.preventDefault();
+          void signOutAccount().catch((error) => fail3(String(error)));
+        }
+      },
+      _("Sign out")
+    )
+  ]) : _("Not linked");
+  const countries = select(
+    [
+      ["", locationLabel("")],
+      ...state.locations.map((item) => [
+        item.name,
+        item.name
+      ])
+    ],
+    state.location,
+    (value) => {
+      state.location = value;
+      update();
+    },
+    !signedIn
+  );
+  const modes = select(
+    [
+      ["all", _("All traffic")],
+      ["except_ru", _("All traffic except Russia")],
+      ["blocked", _("Blocked services")]
+    ],
+    state.mode,
+    (value) => {
+      state.mode = value;
+      update();
+    },
+    !signedIn
+  );
+  const action = textE(
+    "button",
+    {
+      class: `cbi-button fkp-simple__action ${button.danger ? "cbi-button-remove" : "cbi-button-apply"}`,
+      disabled: state.working || button.action === "none" ? "" : void 0,
+      click: () => void runAction(button.action)
+    },
+    button.title
+  );
+  return textE("div", { class: "fkp-simple" }, [
+    row2(_("Account"), account, "account"),
+    row2(_("Country"), countries, "country"),
+    row2(_("Routing mode"), modes, "mode"),
+    textE("div", { class: "fkp-simple__action-row" }, [action]),
+    row2(_("Status"), statusText(), "status"),
+    textE("div", { class: "fkp-simple__advanced" }, [
+      textE(
+        "a",
+        {
+          href: "#",
+          click: (event) => {
+            event.preventDefault();
+            setAdvancedMode(true);
+          }
+        },
+        _("Advanced mode")
+      )
+    ])
+  ]);
+}
+function update() {
+  root?.replaceChildren(render6());
+}
+function startPolling() {
+  if (pollTimer !== null) window.clearInterval(pollTimer);
+  pollTimer = window.setInterval(() => {
+    if (state.working) return;
+    const before = state.service;
+    void refreshService().then(() => {
+      if (state.service !== before && !root?.contains(document.activeElement)) {
+        update();
+      }
+    });
+  }, STATUS_POLL_MS);
+}
+async function renderSimplePage() {
+  if (!document.getElementById("fkp-simple-styles")) {
+    document.head.appendChild(textE("style", { id: "fkp-simple-styles" }, styles8));
+  }
+  await uci.load([FORKOP_UCI_PACKAGE, "network"]);
+  state.setup = findSota();
+  state.mode = state.setup ? routingMode(state.setup.sectionId) : "blocked";
+  await Promise.all([loadLocations(), refreshService()]);
+  root = textE("div", {}, [render6()]);
+  startPolling();
+  return textE("div", { class: "fkp-simple-page" }, [
+    textE("h2", {}, "SOTA Connect"),
+    root
+  ]);
+}
+
 // src/forkop/cbi/unsavedUci.ts
 function copy(value) {
   return value === void 0 ? void 0 : JSON.parse(JSON.stringify(value));
 }
 function captureUnsavedUci() {
-  const state = uci.state;
-  const values = state.values[FORKOP_UCI_PACKAGE] || {};
+  const state2 = uci.state;
+  const values = state2.values[FORKOP_UCI_PACKAGE] || {};
   return {
-    values: state.values[FORKOP_UCI_PACKAGE],
-    creates: copy(state.creates[FORKOP_UCI_PACKAGE]),
-    changes: copy(state.changes[FORKOP_UCI_PACKAGE]),
-    deletes: copy(state.deletes[FORKOP_UCI_PACKAGE]),
-    reorder: state.reorder[FORKOP_UCI_PACKAGE] === true,
+    values: state2.values[FORKOP_UCI_PACKAGE],
+    creates: copy(state2.creates[FORKOP_UCI_PACKAGE]),
+    changes: copy(state2.changes[FORKOP_UCI_PACKAGE]),
+    deletes: copy(state2.deletes[FORKOP_UCI_PACKAGE]),
+    reorder: state2.reorder[FORKOP_UCI_PACKAGE] === true,
     order: Object.fromEntries(
       Object.entries(values).map(([sid, section2]) => [sid, section2[".index"]])
     )
   };
 }
 function restoreUnsavedUci(unsaved) {
-  const state = uci.state;
-  if (state.values[FORKOP_UCI_PACKAGE] !== unsaved.values) {
+  const state2 = uci.state;
+  if (state2.values[FORKOP_UCI_PACKAGE] !== unsaved.values) {
     return;
   }
   const put = (store2, value) => {
@@ -30015,15 +30711,15 @@ function restoreUnsavedUci(unsaved) {
       store2[FORKOP_UCI_PACKAGE] = copy(value);
     }
   };
-  put(state.creates, unsaved.creates);
-  put(state.changes, unsaved.changes);
-  put(state.deletes, unsaved.deletes);
+  put(state2.creates, unsaved.creates);
+  put(state2.changes, unsaved.changes);
+  put(state2.deletes, unsaved.deletes);
   if (unsaved.reorder) {
-    state.reorder[FORKOP_UCI_PACKAGE] = true;
+    state2.reorder[FORKOP_UCI_PACKAGE] = true;
   } else {
-    delete state.reorder[FORKOP_UCI_PACKAGE];
+    delete state2.reorder[FORKOP_UCI_PACKAGE];
   }
-  Object.entries(state.values[FORKOP_UCI_PACKAGE] || {}).forEach(
+  Object.entries(state2.values[FORKOP_UCI_PACKAGE] || {}).forEach(
     ([sid, section2]) => {
       if (Object.prototype.hasOwnProperty.call(unsaved.order, sid)) {
         section2[".index"] = unsaved.order[sid];
@@ -30154,15 +30850,15 @@ function getServiceStatusDisplay({
 }
 
 // src/forkop/entry/pageStatus.ts
-function renderPageStatus(node, state) {
-  if (state.loading || state.failed) {
+function renderPageStatus(node, state2) {
+  if (state2.loading || state2.failed) {
     node.className = "";
     node.replaceChildren();
     return;
   }
   const display = getServiceStatusDisplay({
-    running: Boolean(state.data.forkopRunning),
-    busy: state.data.forkopBusy
+    running: Boolean(state2.data.forkopRunning),
+    busy: state2.data.forkopBusy
   });
   const dot = document.createElement("span");
   dot.className = "fkp_page-status__dot";
@@ -30172,7 +30868,7 @@ function renderPageStatus(node, state) {
 function createPageStatus() {
   const node = document.createElement("small");
   renderPageStatus(node, store.get().serviceState);
-  store.subscribeKey("serviceState", (state) => renderPageStatus(node, state));
+  store.subscribeKey("serviceState", (state2) => renderPageStatus(node, state2));
   return node;
 }
 
@@ -30198,6 +30894,10 @@ function addMountedTab(map, type, title, tab) {
   mountTabOption(section2, type, tab);
 }
 var ForkopView = {
+  // The simple page saves by itself, so LuCI's Save and Apply buttons are only for the full one.
+  addFooter(...args) {
+    return isAdvancedMode() ? this.super("addFooter", args) : textE([]);
+  },
   // The forms offer only what the installed core can run, so its features load first.
   load() {
     return loadCoreFeatures().catch((error) => {
@@ -30206,10 +30906,27 @@ var ForkopView = {
   },
   async render() {
     injectGlobalStyles();
-    const forkopMap = new form.Map(
-      FORKOP_UCI_PACKAGE,
-      pageTitle(FORKOP_LUCI_APP_VERSION, createPageStatus())
+    if (!isAdvancedMode()) {
+      return renderSimplePage();
+    }
+    const simpleLink = textE(
+      "a",
+      {
+        href: "#",
+        class: "fkp-simple-mode-link",
+        style: "font-size: 0.5em; font-weight: normal; vertical-align: middle; margin-left: 8px",
+        click: (event) => {
+          event.preventDefault();
+          setAdvancedMode(false);
+        }
+      },
+      _("Simple mode")
     );
+    const forkopMap = new form.Map(FORKOP_UCI_PACKAGE, [
+      ...pageTitle(FORKOP_LUCI_APP_VERSION, createPageStatus()),
+      " ",
+      simpleLink
+    ]);
     forkopMap.tabbed = true;
     const rulesSection = forkopMap.section(
       form.GridSection,

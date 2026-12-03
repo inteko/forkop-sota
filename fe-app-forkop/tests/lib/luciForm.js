@@ -715,6 +715,11 @@ export function createHarness(
     document: documentStub,
     window: {
       crypto: webcrypto,
+      // The forms live on the full page; the simple SOTA page is the default without this.
+      localStorage: {
+        getItem: (key) => (key === 'forkop.advanced' ? '1' : null),
+        setItem() {},
+      },
       setTimeout,
       clearTimeout,
       addEventListener() {},

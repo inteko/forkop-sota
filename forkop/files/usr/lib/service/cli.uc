@@ -183,6 +183,9 @@ const COMMANDS = {
     initd_retry_start: { run: () => initd().retry_start() },
     sing_box_watch: { run: () => require("service.singbox_watch").monitor() },
     sota_refresh: { help: "Fetch the locations of every SOTA subscription now, in JSON format", run: reply(() => require("singbox.sota").refresh_all()) },
+    sota_locations: { args: 1, usage: "<subscription>", help: "List the locations of a SOTA subscription from its last fetched servers, in JSON format", run: reply((id) => require("singbox.sota").locations(id)) },
+    sota_login_start: { help: "Start a Telegram sign-in to SOTA, in JSON format", run: reply(() => require("singbox.sota").login_start()) },
+    sota_login_poll: { args: 1, usage: "<session>", help: "Ask whether a Telegram sign-in to SOTA is confirmed, in JSON format", run: reply((id) => require("singbox.sota").login_poll(id)) },
     sota_worker: { run: () => require("singbox.sota").worker() },
     sync_rule_sets: { run: () => require("nft.ruleset_sync").worker() }
 };

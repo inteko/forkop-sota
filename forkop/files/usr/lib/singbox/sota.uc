@@ -149,12 +149,14 @@ function hwid() {
     return substr(split(trim(output), /[ \t]+/)[0] ?? "", 0, 32);
 }
 
+// Without a key for the sign-in requests, which come before the router has one.
 function request_headers(key) {
     let headers = [
         "X-App-Version: " + APP_VERSION,
-        "Accept-Language: en",
-        "X-Access-Key: " + key
+        "Accept-Language: en"
     ];
+    if (key != null)
+        push(headers, "X-Access-Key: " + key);
     let device = hwid();
     if (device != "")
         push(headers, "X-HWID: " + device);
@@ -176,12 +178,16 @@ function url_encode(value) {
 }
 
 // { ok, body, error }. curl, when installed, reports the HTTP status; uclient-fetch, which every
-// OpenWrt has, fails on any status but 2xx.
-function http_get(url, headers) {
+// OpenWrt has, fails on any status but 2xx. A body makes it a POST of JSON.
+function http_get(url, headers, body) {
+    if (body != null)
+        headers = [ ...headers, "Content-Type: application/json" ];
     if (executable("/usr/bin/curl")) {
         let argv = [ "curl", "-s", "-m", "" + REQUEST_TIMEOUT, "-A", USER_AGENT, "-w", "\n%{http_code}" ];
         for (let header in headers)
             push(argv, "-H", header);
+        if (body != null)
+            push(argv, "--data-raw", body);
         push(argv, url);
         let result = exec.capture(argv);
         // No answer at all: the address may be blocked.
@@ -199,6 +205,8 @@ function http_get(url, headers) {
     let argv = [ "uclient-fetch", "-q", "-O", "-", "--timeout=" + REQUEST_TIMEOUT, "--user-agent=" + USER_AGENT ];
     for (let header in headers)
         push(argv, "--header=" + header);
+    if (body != null)
+        push(argv, "--post-data=" + body);
     push(argv, url);
     let result = exec.capture(argv);
     // An older uclient-fetch has no --header and stops at its usage; curl has always had -H.
@@ -210,8 +218,8 @@ function http_get(url, headers) {
 }
 
 // The older endpoints wrap the answer as { code, response }, the newer ones answer flat.
-function api_get(api_url, path, headers) {
-    let answer = http_get(api_url + path, headers);
+function api_get(api_url, path, headers, body) {
+    let answer = http_get(api_url + path, headers, body);
     if (!answer.ok)
         return answer;
     let data = common.parse_json(answer.body);
@@ -358,6 +366,21 @@ function set_reality_client_version(outbounds, supported) {
     return outbounds;
 }
 
+// SOTA gives its REALITY servers the uTLS fingerprint "qq", which sends no X25519MLKEM768 key
+// share: newer REALITY servers refuse such a Client Hello, and the core warns about every server
+// on each load. A fingerprint that sends one replaces it.
+const MLKEM_FINGERPRINTS = { chrome: true, firefox: true, safari: true, random: true, randomized: true };
+
+function set_reality_fingerprint(outbounds) {
+    for (let outbound in outbounds) {
+        let utls = outbound?.tls?.utls;
+        if (is_reality(outbound) && type(utls) == "object" && utls.enabled &&
+            !MLKEM_FINGERPRINTS[lc(as_string(utls.fingerprint))])
+            utls.fingerprint = "firefox";
+    }
+    return outbounds;
+}
+
 function gate_outbounds(configuration, label) {
     let by_tag = {};
     for (let outbound in array_or_empty(object_or_empty(configuration).outbounds))
@@ -452,7 +475,7 @@ function fetch(source) {
             push(failed, label + (connected.ok ? ": no server in its configuration" : ": " + connected.error));
             continue;
         }
-        for (let server in set_reality_client_version(servers, client_version))
+        for (let server in set_reality_fingerprint(set_reality_client_version(servers, client_version)))
             push(outbounds, server);
 
         let until = iso_seconds(object_or_empty(connected.data).expiration_at);
@@ -645,6 +668,66 @@ function worker_current() {
     return worker_process.current(spec);
 }
 
+// The sign-in requests go to wherever the API is now, found again once when it does not answer.
+function account_api(path, body) {
+    let api_url = auto_api_url();
+    let answer = api_get(api_url, path, request_headers(null), body);
+    if (!answer.ok && answer.transport) {
+        let moved = actualize_on_failure(api_url);
+        if (moved != null)
+            answer = api_get(moved, path, request_headers(null), body);
+    }
+    if (!answer.ok)
+        die("the SOTA API did not answer: " + answer.error);
+    return object_or_empty(answer.data);
+}
+
+// A Telegram sign-in the page shows as a link: { login_session_id, deeplink }.
+function login_start() {
+    let data = account_api("/api/v1/public/auth/tg/start");
+    if (as_string(data.login_session_id) == "" || as_string(data.deeplink) == "")
+        die("the SOTA API gave no Telegram link");
+    return { login_session_id: as_string(data.login_session_id), deeplink: as_string(data.deeplink) };
+}
+
+// { status, issued_key }: the key comes once the user confirmed in Telegram; the page stores it.
+function login_poll(session_id) {
+    session_id = as_string(session_id);
+    if (session_id == "")
+        die("no sign-in session");
+    let data = account_api("/api/v1/public/auth/tg/complete", sprintf("%J", { login_session_id: session_id }));
+    return { status: as_string(data.status), issued_key: as_string(data.issued_key) };
+}
+
+// The servers of a provider file by location: "🇫🇮 Finland 1" and "🇫🇮 Finland 2" are one, and
+// the hops a server dials through are no choice of their own.
+function group_locations(outbounds) {
+    let hops = {};
+    for (let outbound in outbounds)
+        if (type(outbound?.detour) == "string")
+            hops[outbound.detour] = true;
+    let result = [];
+    let by_name = {};
+    for (let outbound in outbounds) {
+        let tag = as_string(outbound?.tag);
+        if (tag == "" || hops[tag])
+            continue;
+        let name = replace(tag, / [0-9]+$/, "");
+        if (by_name[name] == null) {
+            by_name[name] = { name, servers: [] };
+            push(result, by_name[name]);
+        }
+        push(by_name[name].servers, tag);
+    }
+    return result;
+}
+
+// The locations of one subscription item from its last fetched servers.
+function locations(subscription_id) {
+    let path = cache_path({ ".name": as_string(subscription_id) });
+    return { locations: group_locations(array_or_empty(common.read_json_file(path)?.outbounds)) };
+}
+
 return {
     SCHEME,
     DEFAULT_API_URL,
@@ -657,6 +740,7 @@ return {
     subscriptions,
     gate_outbounds,
     set_reality_client_version,
+    set_reality_fingerprint,
     gate_label,
     iso_seconds,
     valid_actualized_url,
@@ -668,5 +752,9 @@ return {
     worker,
     start_worker,
     stop_worker,
-    worker_current
+    worker_current,
+    login_start,
+    login_poll,
+    group_locations,
+    locations
 };

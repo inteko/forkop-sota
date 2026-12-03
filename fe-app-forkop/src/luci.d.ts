@@ -80,7 +80,13 @@ declare global {
     unset(config: string, section: string, option: string): void;
     add(config: string, type: string, name?: string): string;
     remove(config: string, section: string): void;
+    // Puts sid1 before sid2, or after it when after is set.
+    move(config: string, sid1: string, sid2: string, after?: boolean): boolean;
     sections(config: string, type?: string): UciSectionObject[];
+    // Pushes the staged changes into the session, then commits them with a rollback that LuCI
+    // confirms itself.
+    save(): Promise<unknown>;
+    apply(timeout?: number): Promise<unknown>;
   };
 
   // ------------------------------------------------------------------ cbi/form

@@ -100,6 +100,28 @@ function uiActionFailure(
   } as Forkop.MethodFailureResponse;
 }
 
+// A command answering through reply(): { success, ... } on stdout, also when it fails.
+async function sotaCommand<T>(
+  method: Forkop.AvailableMethods,
+  args: string[] = [],
+): Promise<Forkop.MethodResponse<T>> {
+  const response = await executeShellCommand({
+    command: '/usr/bin/forkop',
+    args: [method, ...args],
+    timeout: SOTA_REFRESH_RPC_TIMEOUT_MS,
+  });
+  const parsed = parseJsonObjectOutput<
+    T & { success?: boolean; message?: string }
+  >(response.stdout);
+  if ((response.code ?? 0) !== 0 || !parsed?.success) {
+    return {
+      success: false,
+      error: parsed?.message || response.stderr || _('Failed to execute'),
+    };
+  }
+  return { success: true, data: parsed };
+}
+
 function diagnosticCheck<T>(
   method: Forkop.AvailableMethods,
   args: string[] = [],
@@ -157,6 +179,20 @@ export const ForkopShellMethods = {
       [],
       '/usr/bin/forkop',
       { timeout: SOTA_REFRESH_RPC_TIMEOUT_MS },
+    ),
+  sotaLocations: async (subscriptionId: string) =>
+    sotaCommand<{ locations: Forkop.SotaLocation[] }>(
+      Forkop.AvailableMethods.SOTA_LOCATIONS,
+      [subscriptionId],
+    ),
+  sotaLoginStart: async () =>
+    sotaCommand<{ login_session_id: string; deeplink: string }>(
+      Forkop.AvailableMethods.SOTA_LOGIN_START,
+    ),
+  sotaLoginPoll: async (sessionId: string) =>
+    sotaCommand<{ status: string; issued_key: string }>(
+      Forkop.AvailableMethods.SOTA_LOGIN_POLL,
+      [sessionId],
     ),
   enable: async () => callBaseMethod<unknown>(Forkop.AvailableMethods.ENABLE),
   disable: async () => callBaseMethod<unknown>(Forkop.AvailableMethods.DISABLE),

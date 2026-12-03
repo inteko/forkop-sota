@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FORKOP\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-31 14:20+0300\n"
-"PO-Revision-Date: 2026-10-31 14:20+0300\n"
+"POT-Creation-Date: 2026-12-03 12:16+0400\n"
+"PO-Revision-Date: 2026-12-03 12:16+0400\n"
 "Last-Translator: ushan0v\n"
 "Language-Team: none\n"
 "Language: ru\n"
@@ -206,6 +206,9 @@ msgstr "Принимать DNS сервера"
 msgid "Access to YACD from the internet. The port has to be opened in the firewall"
 msgstr "Доступ к YACD из интернета. Порт нужно открыть в файрволе"
 
+msgid "Account"
+msgstr "Аккаунт"
+
 msgid "Accurate latency measurement"
 msgstr "Точное измерение задержки"
 
@@ -263,6 +266,9 @@ msgstr "Адрес %s недопустим"
 msgid "Addresses"
 msgstr "Адреса"
 
+msgid "Advanced mode"
+msgstr "Расширенный режим"
+
 msgid "Advanced settings"
 msgstr "Дополнительные параметры"
 
@@ -289,6 +295,18 @@ msgstr "Все маршруты"
 
 msgid "All servers"
 msgstr "Все серверы"
+
+msgid "all traffic"
+msgstr "весь трафик"
+
+msgid "All traffic"
+msgstr "Весь трафик"
+
+msgid "all traffic except Russia"
+msgstr "весь трафик, кроме России"
+
+msgid "All traffic except Russia"
+msgstr "Весь трафик, кроме России"
 
 msgid "All traffic from the device is forced through the section"
 msgstr "Весь трафик устройства принудительно пойдёт через секцию"
@@ -326,6 +344,9 @@ msgstr "Любой на пути до сервера сможет выдать �
 msgid "Applies WARP+ to the profile account"
 msgstr "Применяет WARP+ к аккаунту профиля"
 
+msgid "Apply"
+msgstr "Применить"
+
 msgid "applying..."
 msgstr "применяет настройки..."
 
@@ -359,6 +380,9 @@ msgstr "Ключ авторизации"
 msgid "Auto refresh"
 msgstr "Автообновление"
 
+msgid "Automatic"
+msgstr "Автоматически"
+
 msgid "Availability check for every server"
 msgstr "Проверка доступности каждого сервера"
 
@@ -379,6 +403,12 @@ msgstr "Перед буквой пишите ${1} вместо $1"
 
 msgid "behind the provider's NAT (%s), unreachable from the internet"
 msgstr "за NAT провайдера (%s), из интернета недоступен"
+
+msgid "blocked services"
+msgstr "заблокированные сервисы"
+
+msgid "Blocked services"
+msgstr "Заблокированные сервисы"
 
 msgid "Bootstrap DNS"
 msgstr "Bootstrap DNS"
@@ -415,6 +445,9 @@ msgstr "Отмена"
 
 msgid "Cannot be this section"
 msgstr "Нельзя выбрать эту же секцию"
+
+msgid "Cannot find the LAN subnet"
+msgstr "Не удалось определить подсеть LAN"
 
 msgid "Carry the traffic over the TLS connection without the faster DTLS channel, for a network that drops or slows UDP"
 msgstr "Передавать трафик через соединение TLS без более быстрого канала DTLS — для сети, которая теряет или замедляет UDP"
@@ -566,6 +599,9 @@ msgstr "Конфликты"
 msgid "Congestion control"
 msgstr "Управление перегрузкой"
 
+msgid "Connect"
+msgstr "Подключить"
+
 msgid "Connect through"
 msgstr "Подключаться через"
 
@@ -577,6 +613,12 @@ msgstr "Подключаться к серверу через другую се�
 
 msgid "Connect to the tunnel server through another section"
 msgstr "Подключаться к серверу туннеля через другую секцию"
+
+msgid "Connected · %s · %s"
+msgstr "Подключено · %s · %s"
+
+msgid "Connecting…"
+msgstr "Подключение…"
 
 msgid "connection failed"
 msgstr "соединение не установлено"
@@ -649,6 +691,12 @@ msgstr "Не удалось сгенерировать пару ключей VLE
 
 msgid "Could not get the check results"
 msgstr "Не удалось получить результаты проверки"
+
+msgid "Could not load the countries: %s"
+msgstr "Не удалось загрузить страны: %s"
+
+msgid "Could not save the key: %s"
+msgstr "Не удалось сохранить ключ: %s"
 
 msgid "Country"
 msgstr "Страна"
@@ -736,6 +784,15 @@ msgstr "Отключить QUIC"
 
 msgid "Disables QUIC for compatibility and to fix video streaming"
 msgstr "Отключает QUIC для совместимости и исправления видеостриминга"
+
+msgid "Disconnect"
+msgstr "Отключить"
+
+msgid "Disconnected."
+msgstr "Отключено."
+
+msgid "Disconnecting…"
+msgstr "Отключение…"
 
 msgid "DNS outside the rules"
 msgstr "DNS вне правил"
@@ -853,6 +910,9 @@ msgstr "Включить YACD"
 
 msgid "Enable YACD WAN Access"
 msgstr "Включить доступ YACD WAN"
+
+msgid "Enter a valid access key."
+msgstr "Введите корректный ключ доступа."
 
 msgid "Ephemeral node"
 msgstr "Временный узел"
@@ -1421,6 +1481,9 @@ msgstr "Переносы строк недопустимы"
 msgid "Link"
 msgstr "Ссылка"
 
+msgid "Linked (key: %s)"
+msgstr "Подключён (ключ: %s)"
+
 msgid "Linux, 32-bit"
 msgstr "Linux, 32-бит"
 
@@ -1700,6 +1763,9 @@ msgstr "Не используется"
 msgid "Not installed"
 msgstr "Не установлено"
 
+msgid "Not linked"
+msgstr "Не подключён"
+
 msgid "not running"
 msgstr "не запущен"
 
@@ -1711,6 +1777,9 @@ msgstr "не запущен: %s"
 
 msgid "Not set"
 msgstr "Не задан"
+
+msgid "Not signed in."
+msgstr "Вход не выполнен."
 
 msgid "not started"
 msgstr "не запущен"
@@ -1805,6 +1874,12 @@ msgstr "Только буквы, цифры и . _ -"
 msgid "Only selected"
 msgstr "Только выбранные"
 
+msgid "Open in Telegram"
+msgstr "Открыть в Telegram"
+
+msgid "Open the link on a device with Telegram and confirm the sign-in."
+msgstr "Откройте ссылку на устройстве с Telegram и подтвердите вход."
+
 msgid "Open the port"
 msgstr "Открыть порт"
 
@@ -1813,6 +1888,12 @@ msgstr "Открывает порт в файерволе роутера для 
 
 msgid "Operation timed out"
 msgstr "Время ожидания истекло"
+
+msgid "Option 1: Telegram"
+msgstr "Способ 1: Telegram"
+
+msgid "Option 2: access key"
+msgstr "Способ 2: ключ доступа"
 
 msgid "OS"
 msgstr "ОС"
@@ -1840,6 +1921,9 @@ msgstr "Параметры после ? не поддерживаются"
 
 msgid "Password"
 msgstr "Пароль"
+
+msgid "Paste the access key you were given:"
+msgstr "Вставьте выданный вам ключ доступа:"
 
 msgid "Path MTU"
 msgstr "MTU пути"
@@ -1924,6 +2008,9 @@ msgstr "Длина префикса от %d до %d"
 
 msgid "Prefixes: full:, keyword:, regex:"
 msgstr "Префиксы: full:, keyword:, regex:"
+
+msgid "Preparing a Telegram link…"
+msgstr "Готовим ссылку для Telegram…"
 
 msgid "Private key"
 msgstr "Приватный ключ"
@@ -2126,6 +2213,9 @@ msgstr "Тот же файл, что и сертификат"
 msgid "Save"
 msgstr "Сохранить"
 
+msgid "Saving the key…"
+msgstr "Сохраняем ключ…"
+
 msgid "Search"
 msgstr "Поиск"
 
@@ -2297,8 +2387,20 @@ msgstr "Отображать блок метаданных в дашборде"
 msgid "Sign in"
 msgstr "Войти"
 
+msgid "Sign in to SOTA"
+msgstr "Вход в SOTA"
+
 msgid "Sign in with a certificate, alone or together with the login"
 msgstr "Вход по сертификату, отдельно или вместе с логином"
+
+msgid "Sign out"
+msgstr "Выйти"
+
+msgid "Sign out and remove the SOTA key?"
+msgstr "Выйти и удалить ключ SOTA?"
+
+msgid "Simple mode"
+msgstr "Простой режим"
 
 msgid "sing-box %s, not sing-box-forkop"
 msgstr "sing-box %s, а не sing-box-forkop"
@@ -2429,6 +2531,9 @@ msgstr "Поддержка"
 msgid "Supported URIs: %s"
 msgstr "Поддерживаются URI: %s"
 
+msgid "Switch to %s"
+msgstr "Переключить на %s"
+
 msgid "Switching threshold in ms at which to move to a faster server"
 msgstr "Порог переключения в мс, при которой переключаться на более быстрый сервер"
 
@@ -2449,6 +2554,9 @@ msgstr "TAP (уровень 2) не поддерживается, только T
 
 msgid "TCP and UDP"
 msgstr "TCP и UDP"
+
+msgid "Telegram sign-in is unavailable right now. Use an access key below."
+msgstr "Вход через Telegram сейчас недоступен. Используйте ключ доступа ниже."
 
 msgid "Terminal"
 msgstr "Терминал"
@@ -2590,6 +2698,9 @@ msgstr "Допустимые алгоритмы подписи и размеры
 
 msgid "The subnets that go through this peer"
 msgstr "Подсети, которые пойдут через этого пира"
+
+msgid "The Telegram sign-in expired. Try again or use a key."
+msgstr "Время входа через Telegram истекло. Попробуйте ещё раз или используйте ключ."
 
 msgid "The tunnel is not running yet. Apply the settings, or start Forkop."
 msgstr "Туннель ещё не запущен. Примените настройки или запустите Forkop."
@@ -2788,6 +2899,9 @@ msgstr "Настройки URLTest"
 
 msgid "URLTest: %s"
 msgstr "URLTest: %s"
+
+msgid "Use key"
+msgstr "Использовать ключ"
 
 msgid "Use pin-sha256 instead of a certificate SHA-256"
 msgstr "Нужен pin-sha256, а не SHA-256 сертификата"

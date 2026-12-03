@@ -1,4 +1,5 @@
 import { FORKOP_LUCI_APP_VERSION, FORKOP_UCI_PACKAGE } from '../../constants';
+import { E } from '../../helpers/element';
 import { injectGlobalStyles } from '../../helpers/injectGlobalStyles';
 import { coreService } from '../services/core.service';
 import { loadCoreFeatures } from '../services/coreFeatures.service';
@@ -18,6 +19,11 @@ import {
   prepareAddedServer,
 } from '../tabs/servers';
 import { createSettingsContent } from '../tabs/settings';
+import {
+  isAdvancedMode,
+  renderSimplePage,
+  setAdvancedMode,
+} from '../tabs/simple';
 import { configureGridSection } from './gridSection';
 import { createPageStatus } from './pageStatus';
 import { pageTitle } from './pageTitle';
@@ -39,6 +45,14 @@ function addMountedTab(
 }
 
 export const ForkopView = {
+  // The simple page saves by itself, so LuCI's Save and Apply buttons are only for the full one.
+  addFooter(
+    this: { super(name: string, args: unknown[]): unknown },
+    ...args: unknown[]
+  ) {
+    return isAdvancedMode() ? this.super('addFooter', args) : E([]);
+  },
+
   // The forms offer only what the installed core can run, so its features load first.
   load() {
     return loadCoreFeatures().catch((error) => {
@@ -48,11 +62,29 @@ export const ForkopView = {
 
   async render() {
     injectGlobalStyles();
+    if (!isAdvancedMode()) {
+      return renderSimplePage();
+    }
 
-    const forkopMap = new form.Map(
-      FORKOP_UCI_PACKAGE,
-      pageTitle(FORKOP_LUCI_APP_VERSION, createPageStatus()),
+    const simpleLink = E(
+      'a',
+      {
+        href: '#',
+        class: 'fkp-simple-mode-link',
+        style:
+          'font-size: 0.5em; font-weight: normal; vertical-align: middle; margin-left: 8px',
+        click: (event: MouseEvent) => {
+          event.preventDefault();
+          setAdvancedMode(false);
+        },
+      },
+      _('Simple mode'),
     );
+    const forkopMap = new form.Map(FORKOP_UCI_PACKAGE, [
+      ...pageTitle(FORKOP_LUCI_APP_VERSION, createPageStatus()),
+      ' ',
+      simpleLink,
+    ]);
     forkopMap.tabbed = true;
 
     const rulesSection = forkopMap.section(

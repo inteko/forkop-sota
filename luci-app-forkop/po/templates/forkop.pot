@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FORKOP\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-31 16:23+0300\n"
-"PO-Revision-Date: 2026-10-31 16:23+0300\n"
+"POT-Creation-Date: 2026-12-03 12:16+0400\n"
+"PO-Revision-Date: 2026-12-03 12:16+0400\n"
 "Last-Translator: ushan0v <ushanov2204@gmail.com>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "Language: \n"
@@ -270,6 +270,10 @@ msgstr ""
 msgid "Access to YACD from the internet. The port has to be opened in the firewall"
 msgstr ""
 
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Account"
+msgstr ""
+
 #: fe-app-forkop/src/forkop/tabs/settings/form/updates.ts
 msgid "Accurate latency measurement"
 msgstr ""
@@ -347,6 +351,10 @@ msgstr ""
 msgid "Addresses"
 msgstr ""
 
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Advanced mode"
+msgstr ""
+
 #: fe-app-forkop/src/forkop/tabs/sections/tunnels/openconnectForm.ts
 #: fe-app-forkop/src/forkop/tabs/sections/tunnels/openvpnForm.ts
 msgid "Advanced settings"
@@ -388,6 +396,22 @@ msgstr ""
 #: fe-app-forkop/src/forkop/tabs/sections/subscriptions/options.ts
 #: fe-app-forkop/src/forkop/tabs/sections/urltest.ts
 msgid "All servers"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "all traffic"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "All traffic"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "all traffic except Russia"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "All traffic except Russia"
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/sections/form.ts
@@ -439,6 +463,10 @@ msgstr ""
 msgid "Applies WARP+ to the profile account"
 msgstr ""
 
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Apply"
+msgstr ""
+
 #: fe-app-forkop/src/forkop/helpers/serviceStatusDisplay.ts
 msgid "applying..."
 msgstr ""
@@ -486,6 +514,10 @@ msgstr ""
 msgid "Auto refresh"
 msgstr ""
 
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Automatic"
+msgstr ""
+
 #: fe-app-forkop/src/forkop/tabs/sections/fallback.ts
 msgid "Availability check for every server"
 msgstr ""
@@ -513,6 +545,14 @@ msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/diagnostic/checks/servers.ts
 msgid "behind the provider's NAT (%s), unreachable from the internet"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "blocked services"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Blocked services"
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/diagnostic/checks/dns.ts
@@ -563,6 +603,10 @@ msgstr ""
 
 #: fe-app-forkop/src/validators/messages.ts
 msgid "Cannot be this section"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/model.ts
+msgid "Cannot find the LAN subnet"
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/sections/tunnels/openconnectForm.ts
@@ -700,6 +744,7 @@ msgstr ""
 #: fe-app-forkop/src/forkop/tabs/monitoring/connectionList.ts
 #: fe-app-forkop/src/forkop/tabs/servers/details.ts
 #: fe-app-forkop/src/forkop/tabs/settings/staticHosts.ts
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
 #: fe-app-forkop/src/partials/modal/renderModal.ts
 msgid "Close"
 msgstr ""
@@ -781,6 +826,10 @@ msgstr ""
 msgid "Congestion control"
 msgstr ""
 
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Connect"
+msgstr ""
+
 #: fe-app-forkop/src/forkop/tabs/sections/cascade.ts
 msgid "Connect through"
 msgstr ""
@@ -795,6 +844,14 @@ msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/sections/tunnels/dialog.ts
 msgid "Connect to the tunnel server through another section"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Connected · %s · %s"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Connecting…"
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/diagnostic/checks/sections.ts
@@ -904,7 +961,16 @@ msgstr ""
 msgid "Could not get the check results"
 msgstr ""
 
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Could not load the countries: %s"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Could not save the key: %s"
+msgstr ""
+
 #: fe-app-forkop/src/forkop/tabs/dashboard/partials/renderExitPanel.ts
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
 msgid "Country"
 msgstr ""
 
@@ -1025,6 +1091,18 @@ msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/settings/form/traffic.ts
 msgid "Disables QUIC for compatibility and to fix video streaming"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Disconnect"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Disconnected."
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Disconnecting…"
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/settings/form/dns.ts
@@ -1193,6 +1271,10 @@ msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/settings/form/traffic.ts
 msgid "Enable YACD WAN Access"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Enter a valid access key."
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/servers/form/identity.ts
@@ -1974,6 +2056,10 @@ msgstr ""
 msgid "Link"
 msgstr ""
 
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Linked (key: %s)"
+msgstr ""
+
 #: fe-app-forkop/src/forkop/tabs/sections/tunnels/openconnectForm.ts
 msgid "Linux, 32-bit"
 msgstr ""
@@ -2361,6 +2447,10 @@ msgstr ""
 msgid "Not installed"
 msgstr ""
 
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Not linked"
+msgstr ""
+
 #: fe-app-forkop/src/forkop/tabs/diagnostic/checks/service.ts
 msgid "not running"
 msgstr ""
@@ -2376,6 +2466,10 @@ msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/servers/tailscale.ts
 msgid "Not set"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Not signed in."
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/diagnostic/checks/servers.ts
@@ -2509,6 +2603,14 @@ msgstr ""
 msgid "Only selected"
 msgstr ""
 
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Open in Telegram"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Open the link on a device with Telegram and confirm the sign-in."
+msgstr ""
+
 #: fe-app-forkop/src/forkop/tabs/servers/form/identity.ts
 msgid "Open the port"
 msgstr ""
@@ -2519,6 +2621,14 @@ msgstr ""
 
 #: fe-app-forkop/src/helpers/withTimeout.ts
 msgid "Operation timed out"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Option 1: Telegram"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Option 2: access key"
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/diagnostic/initController.ts
@@ -2559,6 +2669,10 @@ msgstr ""
 #: fe-app-forkop/src/forkop/tabs/sections/tunnels/openvpnForm.ts
 #: fe-app-forkop/src/forkop/tabs/servers/clients.ts
 msgid "Password"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Paste the access key you were given:"
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/sections/tunnels/openconnectForm.ts
@@ -2671,6 +2785,10 @@ msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/sections/conditions.ts
 msgid "Prefixes: full:, keyword:, regex:"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Preparing a Telegram link…"
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/sections/tunnels/dialog.ts
@@ -2890,6 +3008,7 @@ msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/servers/clientDialog.ts
 #: fe-app-forkop/src/forkop/tabs/servers/routing.ts
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
 msgid "Routing mode"
 msgstr ""
 
@@ -2951,6 +3070,10 @@ msgstr ""
 #: fe-app-forkop/src/forkop/cbi/modal.ts
 #: fe-app-forkop/src/forkop/tabs/settings/staticHosts.ts
 msgid "Save"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Saving the key…"
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/logs/render.ts
@@ -3193,11 +3316,28 @@ msgid "Show the metadata block on the dashboard"
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/servers/tailscale.ts
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
 msgid "Sign in"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Sign in to SOTA"
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/sections/tunnels/openconnectForm.ts
 msgid "Sign in with a certificate, alone or together with the login"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Sign out"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Sign out and remove the SOTA key?"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/entry/view.ts
+msgid "Simple mode"
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/diagnostic/checks/service.ts
@@ -3302,6 +3442,7 @@ msgstr ""
 
 #: fe-app-forkop/src/forkop/entry/view.ts
 #: fe-app-forkop/src/forkop/tabs/servers/tailscale.ts
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
 msgid "Status"
 msgstr ""
 
@@ -3374,6 +3515,10 @@ msgstr ""
 msgid "Supported URIs: %s"
 msgstr ""
 
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Switch to %s"
+msgstr ""
+
 #: fe-app-forkop/src/forkop/tabs/sections/urltest.ts
 msgid "Switching threshold in ms at which to move to a faster server"
 msgstr ""
@@ -3403,6 +3548,10 @@ msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/servers/form/protocol.ts
 msgid "TCP and UDP"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Telegram sign-in is unavailable right now. Use an access key below."
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/components/initController.ts
@@ -3593,6 +3742,10 @@ msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/sections/tunnels/dialog.ts
 msgid "The subnets that go through this peer"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "The Telegram sign-in expired. Try again or use a key."
 msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/dashboard/initController.ts
@@ -3867,6 +4020,10 @@ msgstr ""
 
 #: fe-app-forkop/src/forkop/tabs/sections/urltest.ts
 msgid "URLTest: %s"
+msgstr ""
+
+#: fe-app-forkop/src/forkop/tabs/simple/index.ts
+msgid "Use key"
 msgstr ""
 
 #: fe-app-forkop/src/helpers/parseOpenConnectConfig.ts
