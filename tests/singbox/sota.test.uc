@@ -60,6 +60,12 @@ t.test("a group of servers becomes numbered servers and a chain keeps its hops",
     }, "FI");
     t.eq(q.tags(reality_last), [ "FI 2", "FI 1" ], "a REALITY server keeps its number but goes last");
 
+    sota.set_reality_client_version(reality_last, false);
+    t.eq(reality_last[1].tls.reality.client_version, null, "a core without the option gets none");
+    sota.set_reality_client_version(reality_last, true);
+    t.eq([ reality_last[0].tls.reality, reality_last[1].tls.reality.client_version ], [ null, "1.8.1" ],
+        "only a REALITY server gets the client version SOTA lets in");
+
     let chain = sota.gate_outbounds({
         outbounds: [
             { type: "vless", tag: "proxy", server: "exit.example.com", detour: "entry" },

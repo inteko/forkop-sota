@@ -37,6 +37,12 @@ t.test("the core is asked once for as long as its binary stays the same", () => 
     stub.restore();
 });
 
+t.test("only a core that says so takes a REALITY client version", () => {
+    t.ok(!features.reality_client_version(split(TINY, ",")));
+    t.ok(features.reality_client_version(split(TINY + ",with_reality_client_version", ",")));
+    t.ok(!features.reality_client_version([]));
+});
+
 t.test("without a binary there is nothing to ask and nothing is available", () => {
     features.paths.binary = stub.tmpdir() + "/absent";
     t.eq(features.tags(), null);

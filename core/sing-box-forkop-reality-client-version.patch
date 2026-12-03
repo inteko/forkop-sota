@@ -1,0 +1,139 @@
+diff --git a/build.sh b/build.sh
+index 10af0da..821eaaf 100755
+--- a/build.sh
++++ b/build.sh
+@@ -18,7 +18,9 @@ VARIANTS=(base full tiny)
+ # subnet sync through the Clash API and dials Reality and TLS fingerprints through uTLS;
+ # badlinkname and tfogo_checklinkname0 let the linker accept the go:linkname references
+ # the dependencies make.
+-REQUIRED_TAGS=(with_clash_api with_utls badlinkname tfogo_checklinkname0)
++# with_reality_client_version selects no code: it tells Forkop the core takes
++# tls.reality.client_version.
++REQUIRED_TAGS=(with_clash_api with_utls badlinkname tfogo_checklinkname0 with_reality_client_version)
+ # What a build may leave out: Forkop reads the tags of the installed core and refuses
+ # what it lacks. The full variant carries all of them.
+ OPTIONAL_TAGS=(
+diff --git a/common/tls/reality_client.go b/common/tls/reality_client.go
+index 2cf7a8f..b2a4832 100644
+--- a/common/tls/reality_client.go
++++ b/common/tls/reality_client.go
+@@ -23,6 +23,7 @@ import (
+ 	"net"
+ 	"net/http"
+ 	"reflect"
++	"strconv"
+ 	"strings"
+ 	"time"
+ 	"unsafe"
+@@ -51,6 +52,7 @@ type RealityClientConfig struct {
+ 	publicKey             []byte
+ 	shortID               [8]byte
+ 	supportX25519MLKEM768 bool
++	clientVersion         [3]byte
+ 	// the name of a uTLS fingerprint without an X25519MLKEM768 key share, otherwise empty
+ 	classicFingerprint string
+ }
+@@ -63,6 +65,29 @@ const realityHybridKeyShareNote = "REALITY servers since Xray-core v26.9.8 rejec
+ 
+ // checkRealityFingerprint refuses the uTLS fingerprints REALITY cannot work with and
+ // reports whether the named one lacks the X25519MLKEM768 key share.
++// The client version a REALITY client sends unless its options name another.
++var defaultRealityClientVersion = [3]byte{26, 7, 11}
++
++// parseRealityClientVersion reads "major.minor.patch", each part 0 to 255.
++func parseRealityClientVersion(value string) ([3]byte, error) {
++	if value == "" {
++		return defaultRealityClientVersion, nil
++	}
++	var version [3]byte
++	parts := strings.Split(value, ".")
++	if len(parts) != 3 {
++		return version, E.New("invalid client_version ", value, ": want major.minor.patch")
++	}
++	for i, part := range parts {
++		number, err := strconv.ParseUint(part, 10, 8)
++		if err != nil {
++			return version, E.New("invalid client_version ", value, ": each part is a number from 0 to 255")
++		}
++		version[i] = byte(number)
++	}
++	return version, nil
++}
++
+ func checkRealityFingerprint(name string) (classic bool, err error) {
+ 	switch name {
+ 	case "android", "360":
+@@ -123,7 +148,11 @@ func newRealityClient(ctx context.Context, logger logger.ContextLogger, serverAd
+ 	if options.Reality.SupportX25519MLKEM768 != nil {
+ 		supportX25519MLKEM768 = *options.Reality.SupportX25519MLKEM768
+ 	}
+-	realityConfig := &RealityClientConfig{ctx: ctx, uClient: uClient.(*UTLSClientConfig), publicKey: publicKey, shortID: shortID, supportX25519MLKEM768: supportX25519MLKEM768}
++	clientVersion, err := parseRealityClientVersion(options.Reality.ClientVersion)
++	if err != nil {
++		return nil, err
++	}
++	realityConfig := &RealityClientConfig{ctx: ctx, uClient: uClient.(*UTLSClientConfig), publicKey: publicKey, shortID: shortID, supportX25519MLKEM768: supportX25519MLKEM768, clientVersion: clientVersion}
+ 	// with support_x25519mlkem768 off the hybrid share is left out on purpose, whatever the fingerprint
+ 	if classicFingerprint && supportX25519MLKEM768 {
+ 		realityConfig.classicFingerprint = options.UTLS.Fingerprint
+@@ -241,9 +270,7 @@ func (e *RealityClientConfig) ClientHandshake(ctx context.Context, conn net.Conn
+ 	}
+ 	binary.BigEndian.PutUint64(hello.SessionId, uint64(nowTime.Unix()))
+ 
+-	hello.SessionId[0] = 26
+-	hello.SessionId[1] = 7
+-	hello.SessionId[2] = 11
++	copy(hello.SessionId[:3], e.clientVersion[:])
+ 	binary.BigEndian.PutUint32(hello.SessionId[4:], uint32(time.Now().Unix()))
+ 	copy(hello.SessionId[8:], e.shortID[:])
+ 	if debug.Enabled {
+@@ -344,6 +371,7 @@ func (e *RealityClientConfig) Clone() Config {
+ 		e.publicKey,
+ 		e.shortID,
+ 		e.supportX25519MLKEM768,
++		e.clientVersion,
+ 		e.classicFingerprint,
+ 	}
+ }
+diff --git a/common/tls/reality_client_version_test.go b/common/tls/reality_client_version_test.go
+new file mode 100644
+index 0000000..1e38909
+--- /dev/null
++++ b/common/tls/reality_client_version_test.go
+@@ -0,0 +1,24 @@
++//go:build with_utls
++
++package tls
++
++import (
++	"testing"
++
++	"github.com/stretchr/testify/require"
++)
++
++func TestRealityClientVersion(t *testing.T) {
++	version, err := parseRealityClientVersion("")
++	require.NoError(t, err)
++	require.Equal(t, [3]byte{26, 7, 11}, version, "the default")
++
++	version, err = parseRealityClientVersion("1.8.1")
++	require.NoError(t, err)
++	require.Equal(t, [3]byte{1, 8, 1}, version)
++
++	for _, value := range []string{"1.8", "1.8.1.0", "1.8.256", "a.b.c", "1..1", "-1.8.1"} {
++		_, err = parseRealityClientVersion(value)
++		require.Error(t, err, value)
++	}
++}
+diff --git a/option/tls.go b/option/tls.go
+index 3c1a97f..e5ada53 100644
+--- a/option/tls.go
++++ b/option/tls.go
+@@ -255,4 +255,7 @@ type OutboundRealityOptions struct {
+ 	PublicKey             string `json:"public_key,omitempty"`
+ 	ShortID               string `json:"short_id,omitempty"`
+ 	SupportX25519MLKEM768 *bool  `json:"support_x25519mlkem768,omitempty"`
++	// The client version the REALITY session id carries, "major.minor.patch"; servers
++	// with minClientVer or maxClientVer pass on a client outside their range.
++	ClientVersion string `json:"client_version,omitempty"`
+ }

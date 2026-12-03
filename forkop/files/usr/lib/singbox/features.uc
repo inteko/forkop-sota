@@ -102,6 +102,14 @@ function version() {
     return report_of_binary()?.version ?? "";
 }
 
+// A sing-box-forkop build that takes tls.reality.client_version carries this tag, which selects
+// no code: without it the option would make the core refuse the whole configuration.
+const REALITY_CLIENT_VERSION_TAG = "with_reality_client_version";
+
+function reality_client_version(present) {
+    return index(present ?? tags() ?? [], REALITY_CLIENT_VERSION_TAG) >= 0;
+}
+
 // The tags a feature needs that the given set, or the installed core, lacks.
 function missing_tags(feature, present) {
     let have = {};
@@ -273,5 +281,5 @@ function report(present) {
 return {
     paths, REQUIRED, FEATURES, OUTBOUND_TYPES, INBOUND_TYPES, ENDPOINT_TYPES,
     parse_tags, tags, version, available, missing_tags, unavailable_reason, core_problem, type_feature, link_features,
-    link_uses_xhttp_http3, report
+    link_uses_xhttp_http3, report, reality_client_version
 };

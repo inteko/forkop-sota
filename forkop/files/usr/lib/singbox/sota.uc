@@ -18,6 +18,7 @@ let core_url = require("core.url");
 let uci = require("core.uci");
 let worker_process = require("service.worker");
 let connections = require("config.connections");
+let features = require("singbox.features");
 
 let as_string = common.as_string;
 let array_or_empty = common.array_or_empty;
@@ -52,6 +53,7 @@ const ACTUALIZE_PERIOD_SECONDS = 6 * 3600;
 // What a location's configuration carries besides its server.
 const SKIPPED_TYPES = { direct: true, block: true, dns: true, selector: true, urltest: true, fallback: true };
 const GROUP_TYPES = { selector: true, urltest: true, fallback: true };
+const REALITY_CLIENT_VERSION = "1.8.1";
 
 function is_source(value) {
     return lc(substr(trim(as_string(value)), 0, length(SCHEME))) == SCHEME;
@@ -344,6 +346,18 @@ function is_reality(outbound) {
     return object_or_empty(tls.reality).enabled == true;
 }
 
+// SOTA's REALITY servers let in only a client that gives version 1.8.1 in its session id, as the
+// sing-box SOTA ships does; any other version gets the camouflage site and "reality verification
+// failed". The core sends its own version unless tls.reality.client_version names one.
+function set_reality_client_version(outbounds, supported) {
+    if (!supported)
+        return outbounds;
+    for (let outbound in outbounds)
+        if (is_reality(outbound))
+            outbound.tls.reality.client_version = REALITY_CLIENT_VERSION;
+    return outbounds;
+}
+
 function gate_outbounds(configuration, label) {
     let by_tag = {};
     for (let outbound in array_or_empty(object_or_empty(configuration).outbounds))
@@ -357,8 +371,9 @@ function gate_outbounds(configuration, label) {
         ? filter(map(array_or_empty(proxy.outbounds), (tag) => by_tag[tag]), usable)
         : filter([ proxy ], usable);
 
-    // A member keeps its number from the answer, but REALITY servers go last: sing-box fails the REALITY
-    // check against SOTA's VLESS servers, and the first server of a provider is the default choice.
+    // A member keeps its number from the answer, but REALITY servers go last: a core without
+    // tls.reality.client_version fails them (see REALITY_CLIENT_VERSION), and the first server of
+    // a provider is the default choice.
     let result = [];
     for (let pass = 0; pass < 2; pass++)
         for (let i = 0; i < length(members); i++) {
@@ -424,6 +439,7 @@ function fetch(source) {
     let names = {};
     let failed = [];
     let expires = null;
+    let client_version = features.reality_client_version();
     for (let gate in gates) {
         let label = gate_label(gate);
         if (names[label])
@@ -436,7 +452,7 @@ function fetch(source) {
             push(failed, label + (connected.ok ? ": no server in its configuration" : ": " + connected.error));
             continue;
         }
-        for (let server in servers)
+        for (let server in set_reality_client_version(servers, client_version))
             push(outbounds, server);
 
         let until = iso_seconds(object_or_empty(connected.data).expiration_at);
@@ -640,6 +656,7 @@ return {
     cache_path,
     subscriptions,
     gate_outbounds,
+    set_reality_client_version,
     gate_label,
     iso_seconds,
     valid_actualized_url,
