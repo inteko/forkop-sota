@@ -34,11 +34,10 @@ sota://00000000-0000-0000-0000-000000000000
 
 ### Заблокированный адрес API
 
-Основной адрес API, `sota.ac`, у некоторых провайдеров заблокирован. Как и клиент SOTA для роутеров, Forkop умеет сам находить его новый адрес с помощью программы `sota-actualizer` из пакета SOTA. Положите её на роутер в `/usr/bin/sota-actualizer`:
+Основной адрес API, `sota.ac`, у некоторых провайдеров заблокирован. Как и клиент SOTA для роутеров, Forkop умеет сам находить его новый адрес с помощью программы `sota-actualizer` из пакета SOTA. Пакет `sota-actualizer_0.7.20-r1_aarch64.ipk` без зависимости от podkop лежит в [релизах](https://github.com/inteko/forkop-sota/releases/latest). Скачайте его на роутер и установите:
 
 ```sh
-tar -xzOf sota-connect-router-actualizer-arm64.ipk ./data.tar.gz | tar -xzO ./usr/bin/sota-actualizer > /usr/bin/sota-actualizer
-chmod 755 /usr/bin/sota-actualizer
+opkg install /tmp/sota-actualizer_0.7.20-r1_aarch64.ipk
 ```
 
 Когда API не отвечает, Forkop спрашивает у неё новый адрес, но не чаще раза в 5 минут, и сразу повторяет запрос. Кроме того, адрес проверяется раз в 6 часов. Найденный адрес хранится в `/etc/forkop/sota-api-url`, его же видно в системном журнале: `The SOTA API moved from … to …`. Программа собрана для роутеров aarch64 и в пакет Forkop не входит.
