@@ -123,7 +123,7 @@ ${PartialStyles}
 
 /* Skeleton styles*/
 .skeleton {
-    background-color: var(--background-color-low, #e0e0e0);
+    background-color: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
     border-radius: 4px;
     position: relative;
     overflow: hidden;

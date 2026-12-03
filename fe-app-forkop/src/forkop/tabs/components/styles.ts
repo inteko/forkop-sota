@@ -66,7 +66,7 @@ controls at least, growing with its output up to its limit. */
     grid-template-columns: minmax(0, 1fr);
     grid-row-gap: 10px;
     padding: 10px;
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
 }
 
@@ -107,7 +107,7 @@ controls at least, growing with its output up to its limit. */
     padding: 0.1rem 0.35rem;
     border-radius: 0.25rem;
     color: var(--text-color-medium);
-    background: var(--background-color-low);
+    background: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
     font-size: 0.72rem;
     line-height: 1.2;
     vertical-align: 0.08rem;
@@ -118,7 +118,7 @@ controls at least, growing with its output up to its limit. */
     flex-direction: column;
     min-width: 0;
     overflow: hidden;
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
 }
 
@@ -130,7 +130,7 @@ controls at least, growing with its output up to its limit. */
     gap: 6px 10px;
     min-height: 26px;
     padding: 4px 6px 4px 10px;
-    background: var(--background-color-low, lightgray);
+    background: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
 }
 
 .fkp_components-page__run-title {

@@ -32,7 +32,7 @@ controls. */
 }
 
 .fkp_diagnostic-page__controls__actions {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     padding: 10px;
 
@@ -53,7 +53,7 @@ controls. */
     width: 0;
     min-width: 100%;
 
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     padding: 10px;
 
@@ -80,7 +80,7 @@ controls. */
     padding: 0.1rem 0.35rem;
     border-radius: 0.25rem;
     color: var(--text-color-medium);
-    background: var(--background-color-low);
+    background: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
     font-size: 0.72rem;
     line-height: 1.2;
     vertical-align: 0.08rem;
@@ -118,7 +118,7 @@ controls. */
 }
 
 .fkp_diagnostic_alert {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     padding: 10px;
 }

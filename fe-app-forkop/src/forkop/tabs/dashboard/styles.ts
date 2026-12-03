@@ -68,7 +68,7 @@ fill the column. */
 .fkp_dashboard-page__widgets-section__item {
     box-sizing: border-box;
     height: 100%;
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     padding: 10px;
     min-width: 0;
@@ -84,7 +84,7 @@ fill the column. */
 /* A header band in the outline's colour marks where each section starts. */
 .fkp_dashboard-page__outbound-section {
     margin-top: 12px;
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
 }
 
@@ -97,7 +97,7 @@ fill the column. */
     gap: 6px 10px;
     min-width: 0;
     padding: 6px 8px 6px 10px;
-    background: var(--background-color-low, lightgray);
+    background: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
 }
 
 .fkp_dashboard-page__outbound-section__title-section--foldable {
@@ -217,7 +217,7 @@ dropdown does; it carries the section's own outline and header band. */
     width: 320px;
     max-width: calc(100% - 16px);
     padding: 0 12px 10px;
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     background: var(--background-color-high, Canvas);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
@@ -233,7 +233,7 @@ dropdown does; it carries the section's own outline and header band. */
     gap: 12px;
     margin: 0 -12px 10px;
     padding: 6px 6px 6px 12px;
-    background: var(--background-color-low, lightgray);
+    background: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
 }
 
 .fkp_dashboard-page__exit-panel__heading {
@@ -410,7 +410,7 @@ dropdown does; it carries the section's own outline and header band. */
 
 .fkp_dashboard-page__subscription-meta {
     grid-column: 1 / -1;
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     padding: 8px 10px;
     background: var(--background-color-high, transparent);
@@ -550,7 +550,7 @@ dropdown does; it carries the section's own outline and header band. */
 }
 
 .fkp_dashboard-page__outbound-grid__item {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent)) solid;
     border-radius: 4px;
     padding: 8px 10px;
     transition: border 0.2s ease;
@@ -892,7 +892,7 @@ its own name's length. */
 .fkp_dashboard-page__outbound-grid__item__subscription-tag,
 .fkp_dashboard-page__urltest-details__fallback-level {
     color: var(--text-color-medium);
-    background: var(--background-color-low);
+    background: var(--background-color-low, color-mix(in srgb, currentColor 15%, transparent));
 }
 
 .fkp_dashboard-page__flag-emoji {
