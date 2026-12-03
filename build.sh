@@ -669,6 +669,10 @@ write_release_files() {
   \"install_command\": \"${install_command//\"/\\\"}\""
   fi
   install -m 0644 "$ROOT_DIR/install.sh" "$output_dir/install.sh"
+  # SOTA's sota-actualizer, aarch64 only: install.sh puts the bare binary on an aarch64 router,
+  # the package is there for opkg
+  install -m 0755 "$ROOT_DIR/sota-actualizer/sota-actualizer" "$output_dir/sota-actualizer-aarch64"
+  sh "$ROOT_DIR/sota-actualizer/package.sh" "$output_dir" >/dev/null
   cat > "$output_dir/release.json" <<EOF
 {
   "schema": 1,
@@ -682,7 +686,8 @@ write_release_files() {
 EOF
   (
     cd "$output_dir"
-    sha256sum forkop_* luci-app-forkop_* luci-i18n-forkop-ru_* install.sh release.json > SHA256SUMS
+    sha256sum forkop_* luci-app-forkop_* luci-i18n-forkop-ru_* install.sh release.json \
+      sota-actualizer-aarch64 sota-actualizer_*.ipk > SHA256SUMS
   )
 }
 
@@ -693,7 +698,7 @@ print_summary() {
   echo "Output dir: $output_dir"
   echo "Artifacts:"
   find "$output_dir" -maxdepth 1 -type f \( -name '*.ipk' -o -name '*.apk' -o -name install.sh \
-    -o -name release.json -o -name SHA256SUMS \) | sort
+    -o -name release.json -o -name SHA256SUMS -o -name sota-actualizer-aarch64 \) | sort
 }
 
 main() {
@@ -728,7 +733,8 @@ main() {
   output_dir="$OUTPUT_DIR"
   mkdir -p "$output_dir"
   rm -f "$output_dir"/forkop_* "$output_dir"/luci-app-forkop_* "$output_dir"/luci-i18n-forkop-ru_* \
-    "$output_dir/install.sh" "$output_dir/release.json" "$output_dir/SHA256SUMS"
+    "$output_dir/install.sh" "$output_dir/release.json" "$output_dir/SHA256SUMS" \
+    "$output_dir/sota-actualizer-aarch64" "$output_dir"/sota-actualizer_*.ipk
 
   ipk_archive="$(download_sdk_archive "$IPK_SDK_URL")"
   apk_archive="$(download_sdk_archive "$APK_SDK_URL")"

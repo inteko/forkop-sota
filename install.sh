@@ -982,6 +982,7 @@ check_compatible() { # the Forkop and the core that will run work together
 stop_if_current() { # nothing to install: the installed versions, and the run ends
 	[ "$NEED_FORKOP$NEED_APP$NEED_I18N" = 000 ] && [ "$CORE_ACTION" = none ] || return 0
 	info "$(t 'Up to date: forkop %s, sing-box-forkop %s (%s)' 'Обновлений нет: forkop %s, sing-box-forkop %s (%s)' "$RESULT_FORKOP" "$RESULT_CORE" "$RESULT_VARIANT")"
+	add_actualizer
 	finish 0
 }
 
@@ -1646,12 +1647,54 @@ summary() {
 	fi
 	[ "$STARTED" = 1 ] || runs=''
 	! starts_over || runs="$runs$(t '. Set it up in LuCI: Services → Forkop' '. Настройте его в LuCI: Службы → Forkop')"
+	add_actualizer
 	finale "$result$runs"
 	finish 0
 }
 
 starts_over() { # Forkop starts from its default config: a first install, a config it could not keep, a fork's
 	{ [ -z "$FORKOP_OLD" ] || [ -n "$FORK_URL" ] || [ "$CONFIG_PLAN" = reset ]; } && clean_config
+}
+
+# --- sota-actualizer ------------------------------------------------------------------------
+
+# SOTA's own helper (Cat Connect Oy) that finds the SOTA API when its address is blocked; Forkop runs
+# it for a sota:// subscription. The release carries the binary, built for aarch64 only.
+ACTUALIZER=/usr/bin/sota-actualizer
+ACTUALIZER_FILE=sota-actualizer-aarch64
+
+add_actualizer() { # best effort on an aarch64 router without it: a run never fails for it
+	local sums="$WORK/forkop.sums" file="$WORK/$ACTUALIZER_FILE" url
+	[ "$(uname -m)" = aarch64 ] && [ ! -e "$ACTUALIZER" ] || return 0
+	url=$(asset_url forkop "$ACTUALIZER_FILE")
+	if [ -z "$url" ]; then
+		log "sota-actualizer: not in the release"
+		return 0
+	fi
+	# the binary is 5 MB: in /tmp while it downloads, then on the flash with room to spare
+	if [ "$(mem_available_kb)" -lt 12288 ] 2>/dev/null || [ "$(free_kb /tmp)" -lt 8192 ] 2>/dev/null ||
+		[ "$(free_kb /usr/bin)" -lt 7168 ] 2>/dev/null; then
+		warn actualizer "$(t 'sota-actualizer is not installed: not enough RAM or flash' 'sota-actualizer не установлен: не хватает оперативной или флеш-памяти')"
+		return 0
+	fi
+	[ -s "$sums" ] || download "$(asset_url forkop SHA256SUMS)" "$sums" application/octet-stream || rm -f "$sums"
+	if [ ! -s "$sums" ] || ! download "$url" "$file" application/octet-stream || ! verify "$file" "$sums"; then
+		rm -f "$file"
+		warn actualizer "$(t 'sota-actualizer is not installed: its download failed' 'sota-actualizer не установлен: не удалось его скачать')"
+		return 0
+	fi
+	if ! { cp "$file" "$ACTUALIZER.new" && chmod 755 "$ACTUALIZER.new" && mv "$ACTUALIZER.new" "$ACTUALIZER"; } 2>>"$LOG"; then
+		rm -f "$file" "$ACTUALIZER.new"
+		warn actualizer "$(t 'sota-actualizer is not installed: it could not be written to %s' 'sota-actualizer не установлен: не удалось записать %s' "$ACTUALIZER")"
+		return 0
+	fi
+	rm -f "$file"
+	info "$(t 'sota-actualizer is installed: Forkop finds the SOTA API when its address is blocked' 'Установлен sota-actualizer: Forkop найдёт API SOTA, если его адрес заблокирован')"
+}
+
+remove_actualizer() { # the binary add_actualizer put there; a package's stays with its package
+	[ -e "$ACTUALIZER" ] && [ -z "$(pkg_version sota-actualizer)" ] || return 0
+	rm -f "$ACTUALIZER" /etc/forkop/sota-actualizer.cache && removed "$ACTUALIZER"
 }
 
 # --- removal --------------------------------------------------------------------------------
@@ -1702,6 +1745,7 @@ uninstall() {
 	done
 	[ -z "$users" ] || [ -z "$(pkg_version sing-box-forkop)" ] ||
 		warn core_kept "$(t 'sing-box-forkop stays for %s' 'sing-box-forkop остаётся для %s' "$(commas "$users")")"
+	remove_actualizer
 	if [ "$PURGE" = 1 ]; then
 		for file in /etc/config/forkop /etc/config/forkop.* /etc/config/forkop-opkg /etc/forkop; do
 			[ ! -e "$file" ] || rm -rf "$file"
