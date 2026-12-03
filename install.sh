@@ -57,7 +57,7 @@ MODE=install VARIANT='' ASK_VARIANT=0 PURGE=0 QUIET=0 LANG_OPT='' BAD_ARG=''
 RU=0 INTERACTIVE=0 ASKED=0 PROMPTING=0 ANSWER='' C_STEP='' C_OK='' C_WARN='' C_ERR='' C_BOLD='' C_OFF=''
 WORK='' LOCKED=0
 PM='' PM_DB='' EXT='' ARCH='' RELEASE='' FLASH_MOUNT=/ FLASH_FS=''
-FORKOP_OLD='' APP_OLD='' I18N_OLD='' CORE_OLD='' CORE_OLD_VARIANT='' CONFIG_VERSION='' FORK_URL=''
+FORKOP_OLD='' APP_OLD='' I18N_OLD='' CORE_OLD='' CORE_OLD_VARIANT='' CORE_OLD_REALITY=0 CONFIG_VERSION='' FORK_URL=''
 FORKOP_ENABLED=0 FORKOP_RUNNING=0 STARTED=0
 FOREIGN_PKGS='' FOREIGN_WORLD='' FOREIGN_FILES='' LEFTOVERS=''
 F_VERSION='' F_TAG='' F_CORE_MIN='' C_VERSION='' C_TAG='' C_FORKOP_MIN=''
@@ -790,6 +790,10 @@ read_state() {
 	I18N_OLD=$(pkg_version luci-i18n-forkop-ru)
 	CORE_OLD=$(pkg_version sing-box-forkop)
 	[ -z "$CORE_OLD" ] || CORE_OLD_VARIANT=$(cat /usr/share/sing-box-forkop/variant 2>/dev/null)
+	# SOTA's VLESS servers need tls.reality.client_version, which a core that has it names in its tags
+	if [ -n "$CORE_OLD" ] && /usr/bin/sing-box version 2>/dev/null | grep -q '^Tags:.*with_reality_client_version'; then
+		CORE_OLD_REALITY=1
+	fi
 	[ ! -f /etc/config/forkop ] || CONFIG_VERSION=$(uci -q get forkop.settings.config_version)
 	forkop_status
 
@@ -950,6 +954,7 @@ decide_core() { # the build, the core release and whether the core is installed
 	fi
 	if [ "$CORE_VARIANT" = custom ]; then
 		RESULT_CORE=$CORE_OLD RESULT_VARIANT=custom
+		[ "$CORE_OLD_REALITY" = 1 ] || warn core_reality "$(t 'The custom build of sing-box-forkop %s has no tls.reality.client_version: SOTA VLESS servers fail on it' 'В кастомной сборке sing-box-forkop %s нет tls.reality.client_version: серверы VLESS SOTA на ней не работают')"
 		return 0
 	fi
 	RESULT_CORE=$C_VERSION RESULT_VARIANT=$CORE_VARIANT
@@ -959,8 +964,11 @@ decide_core() { # the build, the core release and whether the core is installed
 		order=$(vercmp "$CORE_OLD" "$C_VERSION")
 		if [ "$order" = 1 ]; then
 			info "$(t 'sing-box-forkop %s is newer than the latest release %s and stays' 'sing-box-forkop %s новее последнего релиза %s и остаётся' "$CORE_OLD" "$C_VERSION")"
+			[ "$CORE_OLD_REALITY" = 1 ] || warn core_reality "$(t 'sing-box-forkop %s has no tls.reality.client_version: SOTA VLESS servers fail on it' 'В sing-box-forkop %s нет tls.reality.client_version: серверы VLESS SOTA на нём не работают')"
 			RESULT_CORE=$CORE_OLD RESULT_VARIANT=$CORE_OLD_VARIANT
-		elif [ "$order" != 0 ] || [ "$CORE_VARIANT" != "$CORE_OLD_VARIANT" ]; then
+		elif [ "$order" != 0 ] || [ "$CORE_VARIANT" != "$CORE_OLD_VARIANT" ] || [ "$CORE_OLD_REALITY" = 0 ]; then
+			# a core of the release's version without the option is another build of that version: the
+			# release's replaces it
 			CORE_ACTION=install
 			[ "$order" != 0 ] || CORE_REINSTALL=1
 		fi
